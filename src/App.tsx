@@ -32,9 +32,7 @@ import {
   replaceAgendas,
   fetchFechaAgenda,
   replaceFechaAgenda,
-  fetchGoogleSheetBuffer,
-  getSheetsConfig,
-  saveSheetsConfig
+  fetchGoogleSheetBuffer
 } from './firebase';
 
 export default function App() {
@@ -832,7 +830,7 @@ export default function App() {
     } catch (err: any) {
       console.error('Error al sincronizar con DATOSTABLERO:', err);
       const msg = err instanceof Error ? err.message : String(err);
-      alert(`No se pudo sincronizar con la planilla DATOSTABLERO:\n\n${msg}\n\nVerifique la URL configurada en link.txt.`);
+      alert(`No se pudo sincronizar con la planilla DATOSTABLERO:\n\n${msg}`);
     } finally {
       setIsSyncingSheets(false);
       setIsSavingData(false);

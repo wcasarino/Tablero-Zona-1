@@ -4,6 +4,7 @@ import { createServer as createViteServer } from 'vite';
 import fs from 'fs';
 import os from 'os';
 import { initialData } from './src/data';
+import { downloadGoogleSheet } from './netlify/server/google-sheets';
 
 const app = express();
 const PORT = 3000;
@@ -102,64 +103,9 @@ app.post('/api/sheets/config', (req, res) => {
 
 // API: Fetch Google Sheet binary XLSX through backend proxy (bypassing CORS)
 app.post('/api/sheets/fetch', async (req, res) => {
-  try {
-    const rawUrl = getSheetUrl();
-
-    if (!rawUrl || typeof rawUrl !== 'string' || !rawUrl.trim()) {
-      return res.status(400).json({ 
-        error: 'No se encontró la URL de la planilla en link.txt.' 
-      });
-    }
-
-    let exportUrl = rawUrl.trim();
-    if (!exportUrl.includes('/') && exportUrl.length >= 15) {
-      exportUrl = `https://docs.google.com/spreadsheets/d/${exportUrl}/export?format=xlsx`;
-    } else {
-      const match = exportUrl.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
-      if (match && match[1]) {
-        exportUrl = `https://docs.google.com/spreadsheets/d/${match[1]}/export?format=xlsx`;
-      }
-    }
-
-    console.log(`[Google Sheets] Descargando desde URL en link.txt: ${exportUrl}`);
-    const fetchResponse = await fetch(exportUrl, {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'
-      },
-      redirect: 'follow',
-    });
-
-    if (!fetchResponse.ok) {
-      return res.status(fetchResponse.status).json({
-        error: `Error al descargar Google Sheet (${fetchResponse.status}: ${fetchResponse.statusText}). Verifique que la planilla esté configurada como "Cualquier persona con el vínculo puede ver".`
-      });
-    }
-
-    const contentType = fetchResponse.headers.get('content-type') || '';
-    const arrayBuffer = await fetchResponse.arrayBuffer();
-
-    // Check if Google returned an HTML login page instead of an XLSX file
-    if (contentType.includes('text/html') || arrayBuffer.byteLength < 500) {
-      const preview = Buffer.from(arrayBuffer).toString('utf-8', 0, 500);
-      if (preview.includes('<html') || preview.includes('<!DOCTYPE') || preview.includes('ServiceLogin')) {
-        return res.status(403).json({
-          error: 'Acceso denegado a Google Sheets: La planilla no tiene permisos públicos de lectura. En Google Sheets, haga clic en "Compartir" -> en "Acceso general" elija "Cualquier persona que tenga el vínculo" -> Rol "Lector".'
-        });
-      }
-    }
-
-    // Persist sheetUrl in store if provided
-    if (req.body && req.body.url) {
-      writeStore({ sheetUrl: rawUrl.trim() });
-    }
-
-    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    res.setHeader('Content-Disposition', 'attachment; filename="DATOS.xlsx"');
-    res.send(Buffer.from(arrayBuffer));
-  } catch (err: any) {
-    console.error('Error fetching Google Sheet:', err);
-    res.status(500).json({ error: err.message || 'Error al conectar con Google Sheets' });
-  }
+  const download = await downloadGoogleSheet(getSheetUrl());
+  download.headers.forEach((value, name) => res.setHeader(name, value));
+  res.status(download.status).send(Buffer.from(await download.arrayBuffer()));
 });
 
 // API: Fetch turnos

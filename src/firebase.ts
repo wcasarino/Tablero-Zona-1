@@ -65,30 +65,17 @@ export async function saveSheetsConfig(sheetUrl: string): Promise<void> {
 }
 
 // Fetch Google Sheet binary XLSX through backend proxy
-export async function fetchGoogleSheetBuffer(url?: string): Promise<ArrayBuffer> {
-  const apiPath = '/api/sheets/fetch';
-  try {
-    const res = await fetch(apiPath, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ url })
-    });
-
-    if (!res.ok) {
-      let errMessage = 'Error al descargar la planilla de Google Sheets';
-      try {
-        const errJson = await res.json();
-        if (errJson.error) errMessage = errJson.error;
-      } catch {
-        errMessage = `Error de conexión con Google Sheets (${res.status}: ${res.statusText})`;
-      }
-      throw new Error(errMessage);
-    }
-
-    return await res.arrayBuffer();
-  } catch (error) {
-    handleApiError(error, OperationType.GET, apiPath);
+export async function fetchGoogleSheetBuffer(): Promise<ArrayBuffer> {
+  const res = await fetch('/api/sheets/fetch', { method: 'POST' });
+  if (!res.ok) {
+    const details = await res.json().catch(() => null);
+    if (typeof details?.error === 'string') throw new Error(details.error);
+    throw new Error(`El servicio de sincronización no respondió correctamente (HTTP ${res.status}).`);
   }
+  if (res.headers.get('content-type')?.split(';')[0] !== 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet') {
+    throw new Error('El servicio de sincronización no devolvió un archivo Excel.');
+  }
+  return res.arrayBuffer();
 }
 
 // Fetch all turnos

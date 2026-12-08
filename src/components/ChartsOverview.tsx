@@ -142,12 +142,14 @@ export default function ChartsOverview({
   isPrinting = false,
   activeTab = "AMBULATORIO",
   setFilters,
+  filters,
 }: {
   data: any[];
   profesionales?: Profesional[];
   isPrinting?: boolean;
   activeTab?: "AMBULATORIO" | "GUARDIA";
   setFilters?: React.Dispatch<React.SetStateAction<Filters>>;
+  filters?: Filters;
 }) {
   const handleChartDoubleClick = (stateOrData: any) => {
     if (!setFilters) return;
@@ -168,6 +170,15 @@ export default function ChartsOverview({
 
   const [hoveredDateKey, setHoveredDateKey] = React.useState<string | null>(null);
   const [hoveredDateLabel, setHoveredDateLabel] = React.useState<string | null>(null);
+  const [includeWeekend, setIncludeWeekend] = React.useState<boolean>(true);
+  const [includeWeekendEstados, setIncludeWeekendEstados] = React.useState<boolean>(true);
+  const [selectedEstadosDay, setSelectedEstadosDay] = React.useState<string | null>(null);
+  const [selectedAtencionesDay, setSelectedAtencionesDay] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    setSelectedEstadosDay(null);
+    setSelectedAtencionesDay(null);
+  }, [filters, activeTab]);
 
   const handleBarChartMouseMove = (state: any) => {
     if (state && state.isTooltipActive && state.activePayload && state.activePayload.length > 0) {
@@ -193,6 +204,7 @@ export default function ChartsOverview({
     if (!data || data.length === 0) {
       return {
         turnosPorDiaGrouped: [],
+        turnosEstadosPorDiaGrouped: [],
         levelsPorDiaGrouped: [],
         allLevels: [],
         grouping: "day" as const,
@@ -213,7 +225,7 @@ export default function ChartsOverview({
     });
 
     let grouping: "day" | "week" | "month" = "day";
-    if (minDate && maxDate) {
+    if (activeTab === "GUARDIA" && minDate && maxDate) {
       const diffTime = Math.abs(maxDate.getTime() - minDate.getTime());
       const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
 
@@ -259,7 +271,20 @@ export default function ChartsOverview({
     // a) Evolución de Guardias/Turnos por día (dynamically grouped)
     const diaMap = new Map<
       string,
-      { sortKey: string; name: string; count: number; conTurno: number; sinTurno: number }
+      {
+        sortKey: string;
+        name: string;
+        count: number;
+        conTurno: number;
+        sinTurno: number;
+        totalStack: number;
+        ate: number;
+        noAte: number;
+        ause: number;
+        susp: number;
+        totalEstados: number;
+        zero: number;
+      }
     >();
 
     const isConTurno = (tipo?: string) => {
@@ -284,11 +309,36 @@ export default function ChartsOverview({
       if (!d.fecha) return;
       const { sortKey, label } = getGroupProps(d.fecha);
       if (!diaMap.has(sortKey)) {
-        diaMap.set(sortKey, { sortKey, name: label, count: 0, conTurno: 0, sinTurno: 0 });
+        diaMap.set(sortKey, {
+          sortKey,
+          name: label,
+          count: 0,
+          conTurno: 0,
+          sinTurno: 0,
+          totalStack: 0,
+          ate: 0,
+          noAte: 0,
+          ause: 0,
+          susp: 0,
+          totalEstados: 0,
+          zero: 0,
+        });
       }
       const entry = diaMap.get(sortKey)!;
-      const atenciones = Number(d.atenciones) || 1;
+      const atenciones = activeTab !== 'GUARDIA'
+        ? (d.atenciones !== undefined ? (Number(d.atenciones) || 0) : 1)
+        : (Number(d.atenciones) || 1);
       entry.count += atenciones;
+      if (activeTab !== 'GUARDIA') {
+        const noAteVal = Number(d.noAtendido) || 0;
+        const auseVal = Number(d.ausente) || 0;
+        const suspVal = Number(d.suspendido) || 0;
+        entry.ate += atenciones;
+        entry.noAte += noAteVal;
+        entry.ause += auseVal;
+        entry.susp += suspVal;
+        entry.totalEstados = entry.ate + entry.noAte + entry.ause + entry.susp;
+      }
       if (d.conTurno !== undefined || d.sinTurno !== undefined) {
         entry.conTurno += Number(d.conTurno || 0);
         entry.sinTurno += Number(d.sinTurno || 0);
@@ -299,10 +349,12 @@ export default function ChartsOverview({
       } else {
         entry.sinTurno += atenciones;
       }
+      entry.totalStack = entry.conTurno + entry.sinTurno;
     });
     const turnosPorDiaGrouped = Array.from(diaMap.values()).sort((a, b) =>
       a.sortKey.localeCompare(b.sortKey),
     );
+    const turnosEstadosPorDiaGrouped = turnosPorDiaGrouped;
 
     // e) Líneas por Nivel y día
     const levelsMap = new Map<
@@ -329,11 +381,110 @@ export default function ChartsOverview({
 
     return {
       turnosPorDiaGrouped,
+      turnosEstadosPorDiaGrouped,
       levelsPorDiaGrouped,
       allLevels: Array.from(allLevels).sort(),
       grouping,
     };
-  }, [data]);
+  }, [data, activeTab]);
+
+  const displayedTurnosPorDia = useMemo(() => {
+    if (activeTab === "GUARDIA") {
+      return aggregatedData.turnosPorDiaGrouped;
+    }
+    return aggregatedData.turnosPorDiaGrouped.filter((entry) => {
+      if (entry.count <= 0) return false;
+      if (!includeWeekend) {
+        const date = new Date(entry.sortKey + "T12:00:00");
+        if (!isNaN(date.getTime())) {
+          const day = date.getDay();
+          if (day < 1 || day > 5) return false;
+        }
+      }
+      return true;
+    });
+  }, [aggregatedData.turnosPorDiaGrouped, activeTab, includeWeekend]);
+
+  const displayedTurnosEstadosPorDia = useMemo(() => {
+    if (activeTab === "GUARDIA") {
+      return [];
+    }
+    if (includeWeekendEstados) {
+      return aggregatedData.turnosEstadosPorDiaGrouped;
+    }
+    return aggregatedData.turnosEstadosPorDiaGrouped.filter((entry) => {
+      const date = new Date(entry.sortKey + "T12:00:00");
+      if (!isNaN(date.getTime())) {
+        const day = date.getDay();
+        return day >= 1 && day <= 5;
+      }
+      return true;
+    });
+  }, [aggregatedData.turnosEstadosPorDiaGrouped, activeTab, includeWeekendEstados]);
+
+  const handleAtencionesDayClick = (state: any) => {
+    if (activeTab === 'GUARDIA') return;
+    const payload = state?.activePayload?.[0]?.payload;
+    const dayKey: string | null =
+      payload?.sortKey || (typeof state?.activeLabel === 'string' ? state.activeLabel : null);
+    if (!dayKey) return;
+    if (selectedAtencionesDay === dayKey) {
+      setSelectedAtencionesDay(null);
+      setSelectedEstadosDay(null);
+    } else {
+      setSelectedAtencionesDay(dayKey);
+      setSelectedEstadosDay(dayKey);
+    }
+  };
+
+  const handleEstadosDayClick = (state: any) => {
+    if (activeTab === 'GUARDIA') return;
+    const payload = state?.activePayload?.[0]?.payload;
+    const dayKey: string | null =
+      payload?.sortKey || (typeof state?.activeLabel === 'string' ? state.activeLabel : null);
+    if (!dayKey) return;
+    if (selectedEstadosDay === dayKey) {
+      setSelectedEstadosDay(null);
+      setSelectedAtencionesDay(null);
+    } else {
+      setSelectedEstadosDay(dayKey);
+      const existsInAtenciones = displayedTurnosPorDia.some((entry) => entry.sortKey === dayKey);
+      setSelectedAtencionesDay(existsInAtenciones ? dayKey : null);
+    }
+  };
+
+  const turnosResumenEstados = useMemo(() => {
+    if (activeTab === 'GUARDIA' || !data) return [];
+    const sourceRows = selectedEstadosDay
+      ? data.filter((d) => d.fecha && d.fecha.split('T')[0] === selectedEstadosDay)
+      : data;
+
+    let ate = 0;
+    let noAte = 0;
+    let ause = 0;
+    let susp = 0;
+
+    sourceRows.forEach((d) => {
+      const ateVal = d.atenciones !== undefined ? (Number(d.atenciones) || 0) : 1;
+      const noAteVal = Number(d.noAtendido) || 0;
+      const auseVal = Number(d.ausente) || 0;
+      const suspVal = Number(d.suspendido) || 0;
+      ate += ateVal;
+      noAte += noAteVal;
+      ause += auseVal;
+      susp += suspVal;
+    });
+
+    const anot = ate + noAte + ause + susp;
+
+    return [
+      { name: 'ANOT', count: anot, fill: '#6366f1' },
+      { name: 'ATE', count: ate, fill: '#10b981' },
+      { name: 'NOATE', count: noAte, fill: '#f59e0b' },
+      { name: 'AUSE', count: ause, fill: '#ef4444' },
+      { name: 'SUSP', count: susp, fill: '#64748b' },
+    ];
+  }, [data, activeTab, selectedEstadosDay]);
 
   const groupLabel = useMemo(() => {
     if (aggregatedData.grouping === "week") return "Semana";
@@ -421,7 +572,7 @@ export default function ChartsOverview({
       .map(entry => entry[0]);
       
     // 2. Group by week
-    const weekMap = new Map<string, { label: string, [prof: string]: any }>();
+    const weekMap = new Map<string, { label: string; totalWeek: number; zero: number; [prof: string]: any }>();
     data.forEach(d => {
       if (!d.fecha) return;
       try {
@@ -434,7 +585,7 @@ export default function ChartsOverview({
         if (!weekMap.has(sortKey)) {
           const initialMap: Record<string, number> = { Otros: 0 };
           top5.forEach(p => { initialMap[p] = 0; });
-          weekMap.set(sortKey, { label, ...initialMap });
+          weekMap.set(sortKey, { label, totalWeek: 0, zero: 0, ...initialMap });
         }
         
         const bucket = weekMap.get(sortKey)!;
@@ -445,6 +596,7 @@ export default function ChartsOverview({
         } else {
           bucket['Otros'] += atenciones;
         }
+        bucket.totalWeek += atenciones;
       } catch {
         // ignore parsing errors
       }
@@ -570,14 +722,14 @@ export default function ChartsOverview({
       return t.includes('sin turno') || t.includes('inmediat') || t.includes('espont');
     };
 
-    const profMap = new Map<string, { name: string; conTurno: number; sinTurno: number; count: number }>();
+    const profMap = new Map<string, { name: string; conTurno: number; sinTurno: number; count: number; zero: number }>();
 
     data.forEach((d) => {
       const prof = String(d.profesional || '').trim();
       if (!prof || prof.toLowerCase() === 'desconocido' || prof === '-') return;
 
       if (!profMap.has(prof)) {
-        profMap.set(prof, { name: prof, conTurno: 0, sinTurno: 0, count: 0 });
+        profMap.set(prof, { name: prof, conTurno: 0, sinTurno: 0, count: 0, zero: 0 });
       }
       const entry = profMap.get(prof)!;
       const atenciones = Number(d.atenciones) || 1;
@@ -615,7 +767,7 @@ export default function ChartsOverview({
         isPrinting && "h-auto overflow-visible",
       )}
     >
-      {/* Turnos por día / Atenciones por Día o Semana (Full Width) */}
+      {/* Atenciones por Día / Atenciones por Día o Semana (Full Width) */}
       <ChartCard
         title={
           activeTab === 'GUARDIA'
@@ -624,7 +776,20 @@ export default function ChartsOverview({
               : aggregatedData.grouping === 'month'
               ? 'Atenciones por Mes'
               : 'Atenciones por Día'
-            : 'Turnos por Día'
+            : 'Atenciones por Día'
+        }
+        headerExtra={
+          activeTab !== 'GUARDIA' && !isPrinting ? (
+            <label className="inline-flex items-center gap-1.5 cursor-pointer select-none text-[10px] font-semibold text-slate-600 hover:text-slate-900 bg-slate-50 border border-slate-200 rounded px-2 py-0.5">
+              <input
+                type="checkbox"
+                checked={includeWeekend}
+                onChange={(e) => setIncludeWeekend(e.target.checked)}
+                className="w-3 h-3 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+              />
+              <span>Incluye fin de semana</span>
+            </label>
+          ) : undefined
         }
         fullWidth
         isPrinting={isPrinting}
@@ -635,10 +800,11 @@ export default function ChartsOverview({
           width={760}
         >
           <BarChart
-            data={aggregatedData.turnosPorDiaGrouped}
-            margin={{ top: 5, right: 10, left: -25, bottom: 0 }}
+            data={displayedTurnosPorDia}
+            margin={{ top: activeTab !== 'GUARDIA' ? 16 : 5, right: 10, left: -25, bottom: 0 }}
+            onClick={activeTab !== 'GUARDIA' ? handleAtencionesDayClick : undefined}
             onDoubleClick={handleChartDoubleClick}
-            className={setFilters ? "cursor-pointer" : undefined}
+            className={activeTab !== 'GUARDIA' || setFilters ? "cursor-pointer" : undefined}
           >
             <CartesianGrid
               strokeDasharray="3 3"
@@ -656,7 +822,10 @@ export default function ChartsOverview({
                 return val;
               }}
             />
-            <YAxis tick={{ fontSize: 12 }} />
+            <YAxis
+              tick={{ fontSize: 12 }}
+              domain={activeTab !== 'GUARDIA' ? [0, (dataMax: number) => Math.ceil(dataMax * 1.15)] : undefined}
+            />
             <RechartsTooltip
               cursor={{ fill: "#f1f5f9" }}
               contentStyle={{
@@ -696,8 +865,16 @@ export default function ChartsOverview({
                   fill="#10b981"
                   name="Con Turno"
                   onDoubleClick={handleChartDoubleClick}
-                  className={setFilters ? "cursor-pointer" : undefined}
-                />
+                  className="cursor-pointer"
+                >
+                  {displayedTurnosPorDia.map((entry) => (
+                    <Cell
+                      key={`ct-${entry.sortKey}`}
+                      fill="#10b981"
+                      fillOpacity={!selectedAtencionesDay || selectedAtencionesDay === entry.sortKey ? 1 : 0.3}
+                    />
+                  ))}
+                </Bar>
                 <Bar
                   dataKey="sinTurno"
                   stackId="turnos"
@@ -705,13 +882,188 @@ export default function ChartsOverview({
                   radius={[4, 4, 0, 0]}
                   name="Sin Turno"
                   onDoubleClick={handleChartDoubleClick}
-                  className={setFilters ? "cursor-pointer" : undefined}
-                />
+                  className="cursor-pointer"
+                >
+                  {displayedTurnosPorDia.map((entry) => (
+                    <Cell
+                      key={`st-${entry.sortKey}`}
+                      fill="#f59e0b"
+                      fillOpacity={!selectedAtencionesDay || selectedAtencionesDay === entry.sortKey ? 1 : 0.3}
+                    />
+                  ))}
+                </Bar>
+                <Bar
+                  dataKey="zero"
+                  stackId="turnos"
+                  shape={() => <g />}
+                  legendType="none"
+                  tooltipType="none"
+                  isAnimationActive={false}
+                >
+                  <LabelList
+                    dataKey="totalStack"
+                    position="top"
+                    fill="#334155"
+                    fontSize={9}
+                    fontWeight="bold"
+                    formatter={(v: any) => (Number(v) > 0 ? v : '')}
+                  />
+                </Bar>
               </>
             )}
           </BarChart>
         </PrintOptimizedContainer>
       </ChartCard>
+
+      {/* Turnos por Día: ATE, NOATE, AUSE y SUSP (incluye días con G Atenciones = 0) - Solo ATENCIONES */}
+      {activeTab !== 'GUARDIA' && (
+        <ChartCard
+          title="Turnos por Día (ATE / NOATE / AUSE / SUSP)"
+          headerExtra={
+            !isPrinting ? (
+              <label className="inline-flex items-center gap-1.5 cursor-pointer select-none text-[10px] font-semibold text-slate-600 hover:text-slate-900 bg-slate-50 border border-slate-200 rounded px-2 py-0.5">
+                <input
+                  type="checkbox"
+                  checked={includeWeekendEstados}
+                  onChange={(e) => setIncludeWeekendEstados(e.target.checked)}
+                  className="w-3 h-3 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                />
+                <span>Incluye fin de semana</span>
+              </label>
+            ) : undefined
+          }
+          fullWidth
+          isPrinting={isPrinting}
+        >
+          <PrintOptimizedContainer
+            height={180}
+            isPrinting={isPrinting}
+            width={760}
+          >
+            <BarChart
+              data={displayedTurnosEstadosPorDia}
+              margin={{ top: 16, right: 10, left: -25, bottom: 0 }}
+              onClick={handleEstadosDayClick}
+              onDoubleClick={handleChartDoubleClick}
+              className="cursor-pointer"
+            >
+              <CartesianGrid
+                strokeDasharray="3 3"
+                vertical={false}
+                stroke="#e2e8f0"
+              />
+              <XAxis
+                dataKey="name"
+                tick={{ fontSize: 12 }}
+                tickFormatter={(val) => {
+                  if (/^\d{4}-\d{2}-\d{2}$/.test(val)) {
+                    const parts = val.split("-");
+                    return `${parts[2]}-${parts[1]}`;
+                  }
+                  return val;
+                }}
+              />
+              <YAxis
+                tick={{ fontSize: 12 }}
+                domain={[0, (dataMax: number) => Math.ceil(dataMax * 1.15)]}
+              />
+              <RechartsTooltip
+                cursor={{ fill: "#f1f5f9" }}
+                contentStyle={{
+                  borderRadius: "8px",
+                  border: "none",
+                  boxShadow: "0 4px 6px -1px rgb(0 0 0 / 0.1)",
+                }}
+              />
+              <Legend
+                verticalAlign="top"
+                align="right"
+                height={22}
+                iconType="circle"
+                wrapperStyle={{ fontSize: "11px", paddingBottom: "4px" }}
+              />
+              <Bar
+                dataKey="ate"
+                stackId="estados"
+                fill="#10b981"
+                name="ATE"
+                className="cursor-pointer"
+              >
+                {displayedTurnosEstadosPorDia.map((entry) => (
+                  <Cell
+                    key={`ate-${entry.sortKey}`}
+                    fill="#10b981"
+                    fillOpacity={!selectedEstadosDay || selectedEstadosDay === entry.sortKey ? 1 : 0.3}
+                  />
+                ))}
+              </Bar>
+              <Bar
+                dataKey="noAte"
+                stackId="estados"
+                fill="#f59e0b"
+                name="NOATE"
+                className="cursor-pointer"
+              >
+                {displayedTurnosEstadosPorDia.map((entry) => (
+                  <Cell
+                    key={`noAte-${entry.sortKey}`}
+                    fill="#f59e0b"
+                    fillOpacity={!selectedEstadosDay || selectedEstadosDay === entry.sortKey ? 1 : 0.3}
+                  />
+                ))}
+              </Bar>
+              <Bar
+                dataKey="ause"
+                stackId="estados"
+                fill="#ef4444"
+                name="AUSE"
+                className="cursor-pointer"
+              >
+                {displayedTurnosEstadosPorDia.map((entry) => (
+                  <Cell
+                    key={`ause-${entry.sortKey}`}
+                    fill="#ef4444"
+                    fillOpacity={!selectedEstadosDay || selectedEstadosDay === entry.sortKey ? 1 : 0.3}
+                  />
+                ))}
+              </Bar>
+              <Bar
+                dataKey="susp"
+                stackId="estados"
+                fill="#64748b"
+                radius={[4, 4, 0, 0]}
+                name="SUSP"
+                className="cursor-pointer"
+              >
+                {displayedTurnosEstadosPorDia.map((entry) => (
+                  <Cell
+                    key={`susp-${entry.sortKey}`}
+                    fill="#64748b"
+                    fillOpacity={!selectedEstadosDay || selectedEstadosDay === entry.sortKey ? 1 : 0.3}
+                  />
+                ))}
+              </Bar>
+              <Bar
+                dataKey="zero"
+                stackId="estados"
+                shape={() => <g />}
+                legendType="none"
+                tooltipType="none"
+                isAnimationActive={false}
+              >
+                <LabelList
+                  dataKey="totalEstados"
+                  position="top"
+                  fill="#334155"
+                  fontSize={9}
+                  fontWeight="bold"
+                  formatter={(v: any) => (Number(v) > 0 ? v : '')}
+                />
+              </Bar>
+            </BarChart>
+          </PrintOptimizedContainer>
+        </ChartCard>
+      )}
 
       {/* Gráficos Por Urgencia y Por Nivel (Triage) - Solo en el tablero GUARDIA debajo de Atenciones por Día o Semana */}
       {activeTab === 'GUARDIA' && (
@@ -822,51 +1174,132 @@ export default function ChartsOverview({
         </ChartCard>
       )}
 
-      {/* Dias de anotados (Full Width) - Oculto solo en el tablero GUARDIA */}
+      {/* Resumen de Estados (ANOT, ATE, NOATE, AUSE, SUSP) a la izquierda de Dias de anotados - Solo ATENCIONES */}
       {activeTab !== "GUARDIA" && (
-        <ChartCard
-          title="Dias de anotados"
-          fullWidth
-          isPrinting={isPrinting}
-        >
-          <PrintOptimizedContainer
-            height={180}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+          <ChartCard
+            title="Turnos: ANOT / ATE / NOATE / AUSE / SUSP"
+            headerExtra={
+              selectedEstadosDay ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedEstadosDay(null);
+                    setSelectedAtencionesDay(null);
+                  }}
+                  className="inline-flex items-center gap-1 text-[10px] font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200 rounded px-1.5 py-0.5 hover:bg-indigo-100 transition-colors cursor-pointer"
+                  title="Quitar filtro de día"
+                >
+                  <span>
+                    {(() => {
+                      const p = selectedEstadosDay.split('-');
+                      return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : selectedEstadosDay;
+                    })()}
+                  </span>
+                  <span className="font-bold">×</span>
+                </button>
+              ) : undefined
+            }
             isPrinting={isPrinting}
-            width={760}
+            excelData={turnosResumenEstados.map((d) => ({ Estado: d.name, Cantidad: d.count }))}
           >
-            <BarChart
-              data={turnosPorDiasConTurno}
-              margin={{ top: 5, right: 15, left: -25, bottom: 0 }}
+            <PrintOptimizedContainer
+              height={180}
+              isPrinting={isPrinting}
+              width={360}
             >
-              <CartesianGrid
-                strokeDasharray="3 3"
-                vertical={false}
-                stroke="#e2e8f0"
-              />
-              <XAxis
-                dataKey="name"
-                tick={{ fontSize: 11 }}
-              />
-              <YAxis tick={{ fontSize: 11 }} />
-              <RechartsTooltip
-                cursor={{ fill: "#f1f5f9" }}
-                formatter={(value: any) => [`${value} turnos`, 'Cantidad']}
-                labelFormatter={(label: any) => `${label} ${Number(label) === 1 ? 'día' : 'días'}`}
-                contentStyle={{
-                  borderRadius: "8px",
-                  border: "none",
-                  boxShadow: "0 4px 6px -1px rgb(0 0 0 / 0.1)",
-                }}
-              />
-              <Bar
-                dataKey="count"
-                fill="#10b981"
-                radius={[4, 4, 0, 0]}
-                name="Turnos Con Turno"
-              />
-            </BarChart>
-          </PrintOptimizedContainer>
-        </ChartCard>
+              <BarChart
+                data={turnosResumenEstados}
+                margin={{ top: 18, right: 10, left: -20, bottom: 0 }}
+              >
+                <CartesianGrid
+                  strokeDasharray="3 3"
+                  vertical={false}
+                  stroke="#e2e8f0"
+                />
+                <XAxis
+                  dataKey="name"
+                  tick={{ fontSize: 10 }}
+                  interval={0}
+                />
+                <YAxis
+                  tick={{ fontSize: 11 }}
+                  domain={[0, (dataMax: number) => Math.ceil(dataMax * 1.15)]}
+                />
+                <RechartsTooltip
+                  cursor={{ fill: "#f1f5f9" }}
+                  formatter={(value: any) => [`${value} turnos`, 'Cantidad']}
+                  contentStyle={{
+                    borderRadius: "8px",
+                    border: "none",
+                    boxShadow: "0 4px 6px -1px rgb(0 0 0 / 0.1)",
+                  }}
+                />
+                <Bar
+                  dataKey="count"
+                  radius={[4, 4, 0, 0]}
+                  name="Turnos"
+                >
+                  {turnosResumenEstados.map((entry) => (
+                    <Cell key={entry.name} fill={entry.fill} />
+                  ))}
+                  <LabelList
+                    dataKey="count"
+                    position="top"
+                    fill="#334155"
+                    fontSize={10}
+                    fontWeight="bold"
+                  />
+                </Bar>
+              </BarChart>
+            </PrintOptimizedContainer>
+          </ChartCard>
+
+          <ChartCard
+            title="Dias de anotados"
+            isPrinting={isPrinting}
+          >
+            <PrintOptimizedContainer
+              height={180}
+              isPrinting={isPrinting}
+              width={360}
+            >
+              <BarChart
+                data={turnosPorDiasConTurno}
+                margin={{ top: 18, right: 15, left: -25, bottom: 0 }}
+              >
+                <CartesianGrid
+                  strokeDasharray="3 3"
+                  vertical={false}
+                  stroke="#e2e8f0"
+                />
+                <XAxis
+                  dataKey="name"
+                  tick={{ fontSize: 11 }}
+                />
+                <YAxis tick={{ fontSize: 11 }} domain={[0, (dataMax: number) => Math.ceil(dataMax * 1.15)]} />
+                <RechartsTooltip
+                  cursor={{ fill: "#f1f5f9" }}
+                  formatter={(value: any) => [`${value} turnos`, 'Cantidad']}
+                  labelFormatter={(label: any) => `${label} ${Number(label) === 1 ? 'día' : 'días'}`}
+                  contentStyle={{
+                    borderRadius: "8px",
+                    border: "none",
+                    boxShadow: "0 4px 6px -1px rgb(0 0 0 / 0.1)",
+                  }}
+                />
+                <Bar
+                  dataKey="count"
+                  fill="#10b981"
+                  radius={[4, 4, 0, 0]}
+                  name="Turnos Con Turno"
+                >
+                  <LabelList dataKey="count" position="top" fill="#334155" fontSize={10} fontWeight="bold" />
+                </Bar>
+              </BarChart>
+            </PrintOptimizedContainer>
+          </ChartCard>
+        </div>
       )}
 
       {/* Turnos por Profesional por Semana (Full Width) - Oculto solo en el tablero GUARDIA */}
@@ -883,11 +1316,11 @@ export default function ChartsOverview({
           >
             <BarChart
               data={turnosProfSemana}
-              margin={{ top: 10, right: 10, left: -25, bottom: 0 }}
+              margin={{ top: 18, right: 10, left: -25, bottom: 0 }}
             >
               <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
               <XAxis dataKey="label" tick={{ fontSize: 11 }} />
-              <YAxis tick={{ fontSize: 11 }} />
+              <YAxis tick={{ fontSize: 11 }} domain={[0, (dataMax: number) => Math.ceil(dataMax * 1.15)]} />
               <RechartsTooltip contentStyle={{ borderRadius: "8px", border: "none", boxShadow: "0 4px 6px -1px rgb(0 0 0 / 0.1)" }} />
               <Legend verticalAlign="top" height={24} iconType="circle" wrapperStyle={{ fontSize: "10px" }} />
               {top5ProfsList.map((prof, idx) => (
@@ -899,6 +1332,23 @@ export default function ChartsOverview({
                   name={prof}
                 />
               ))}
+              <Bar
+                dataKey="zero"
+                stackId="a"
+                shape={() => <g />}
+                legendType="none"
+                tooltipType="none"
+                isAnimationActive={false}
+              >
+                <LabelList
+                  dataKey="totalWeek"
+                  position="top"
+                  fill="#334155"
+                  fontSize={10}
+                  fontWeight="bold"
+                  formatter={(v: any) => (Number(v) > 0 ? v : '')}
+                />
+              </Bar>
             </BarChart>
           </PrintOptimizedContainer>
         </ChartCard>
@@ -918,13 +1368,15 @@ export default function ChartsOverview({
           >
             <BarChart
               data={turnosPorCAPS}
-              margin={{ top: 10, right: 10, left: -20, bottom: 5 }}
+              margin={{ top: 18, right: 10, left: -20, bottom: 5 }}
             >
               <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
               <XAxis dataKey="name" tick={{ fontSize: 10 }} interval={0} />
-              <YAxis tick={{ fontSize: 11 }} />
+              <YAxis tick={{ fontSize: 11 }} domain={[0, (dataMax: number) => Math.ceil(dataMax * 1.15)]} />
               <RechartsTooltip cursor={{ fill: "#f1f5f9" }} contentStyle={{ borderRadius: "4px", border: "none", padding: "4px" }} />
-              <Bar dataKey="count" fill="#8b5cf6" radius={[4, 4, 0, 0]} name="Turnos" />
+              <Bar dataKey="count" fill="#8b5cf6" radius={[4, 4, 0, 0]} name="Turnos">
+                <LabelList dataKey="count" position="top" fill="#334155" fontSize={10} fontWeight="bold" />
+              </Bar>
             </BarChart>
           </PrintOptimizedContainer>
         </ChartCard>
@@ -950,7 +1402,7 @@ export default function ChartsOverview({
           >
             <BarChart
               data={turnosPorProfesional}
-              margin={{ top: 10, right: 15, left: -20, bottom: 5 }}
+              margin={{ top: 18, right: 15, left: -20, bottom: 5 }}
             >
               <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
               <XAxis 
@@ -959,7 +1411,7 @@ export default function ChartsOverview({
                 interval={0}
                 tickFormatter={(val) => typeof val === 'string' && val.length > 20 ? val.slice(0, 18) + '..' : val}
               />
-              <YAxis tick={{ fontSize: 11 }} />
+              <YAxis tick={{ fontSize: 11 }} domain={[0, (dataMax: number) => Math.ceil(dataMax * 1.15)]} />
               <RechartsTooltip 
                 cursor={{ fill: "#f1f5f9" }} 
                 contentStyle={{ borderRadius: "6px", border: "none", boxShadow: "0 2px 4px rgba(0,0,0,0.1)", fontSize: "10px", padding: "6px" }}
@@ -986,6 +1438,23 @@ export default function ChartsOverview({
                 radius={[4, 4, 0, 0]}
                 name="Sin Turno"
               />
+              <Bar
+                dataKey="zero"
+                stackId="turnos"
+                shape={() => <g />}
+                legendType="none"
+                tooltipType="none"
+                isAnimationActive={false}
+              >
+                <LabelList
+                  dataKey="count"
+                  position="top"
+                  fill="#334155"
+                  fontSize={10}
+                  fontWeight="bold"
+                  formatter={(v: any) => (Number(v) > 0 ? v : '')}
+                />
+              </Bar>
             </BarChart>
           </PrintOptimizedContainer>
         </ChartCard>
@@ -997,6 +1466,7 @@ export default function ChartsOverview({
 
 function ChartCard({
   title,
+  headerExtra,
   children,
   fullWidth = false,
   isPrinting = false,
@@ -1004,6 +1474,7 @@ function ChartCard({
   onDownloadExcel,
 }: {
   title: string;
+  headerExtra?: React.ReactNode;
   children: React.ReactNode;
   fullWidth?: boolean;
   isPrinting?: boolean;
@@ -1020,10 +1491,13 @@ function ChartCard({
         isPrinting ? "h-auto overflow-visible block" : "flex flex-col",
       )}
     >
-      <div className="flex justify-between items-center mb-2 shrink-0">
-        <h3 className="text-[10px] font-bold uppercase text-slate-500">
-          {title}
-        </h3>
+      <div className="flex justify-between items-center mb-2 shrink-0 gap-2">
+        <div className="flex items-center gap-3 flex-wrap">
+          <h3 className="text-[10px] font-bold uppercase text-slate-500">
+            {title}
+          </h3>
+          {headerExtra}
+        </div>
         {!isPrinting && (
           <div className="flex items-center gap-1">
             {(excelData || onDownloadExcel) && (

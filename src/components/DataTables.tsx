@@ -5,7 +5,7 @@ import DownloadExcelButton from './DownloadExcelButton';
 import { cn } from '../lib/utils';
 import { parseISO } from 'date-fns';
 
-function groupByAmbulatorio(data: any[], prop: string) {
+function groupByAmbulatorio(data: any[], prop: string, isGuardia = false) {
   const map = new Map<string, { 
     count: number; 
     fechas: Set<string>; 
@@ -30,7 +30,9 @@ function groupByAmbulatorio(data: any[], prop: string) {
       });
     }
     const entry = map.get(val)!;
-    const atenciones = Number(d.atenciones) || 1;
+    const atenciones = !isGuardia
+      ? (d.atenciones !== undefined ? (Number(d.atenciones) || 0) : 1)
+      : (Number(d.atenciones) || 1);
     entry.count += atenciones;
 
     // Con Turno
@@ -67,12 +69,14 @@ function groupByAmbulatorio(data: any[], prop: string) {
     
     if (d.fecha) {
       const dateStr = d.fecha.split('T')[0];
-      entry.fechas.add(dateStr);
-      
-      const dayVal = parseISO(dateStr).getDay();
-      if (dayVal >= 1 && dayVal <= 5) {
-        entry.countHabiles += atenciones;
-        entry.fechasHabiles.add(dateStr);
+      if (isGuardia || atenciones > 0) {
+        entry.fechas.add(dateStr);
+
+        const dayVal = parseISO(dateStr).getDay();
+        if (dayVal >= 1 && dayVal <= 5) {
+          entry.countHabiles += atenciones;
+          entry.fechasHabiles.add(dateStr);
+        }
       }
     }
   });
@@ -180,10 +184,10 @@ export default function DataTables({
     return [];
   }, [data]);
 
-  const guardiaCaps = useMemo(() => groupByAmbulatorio(data, 'caps'), [data]);
-  const guardiaProfesional = useMemo(() => groupByAmbulatorio(data, 'profesional'), [data]);
-  const guardiaDiagnostico = useMemo(() => groupByAmbulatorio(data, 'diagnostico'), [data]);
-  const guardiaCobertura = useMemo(() => groupByAmbulatorio(data, 'cobertura'), [data]);
+  const guardiaCaps = useMemo(() => groupByAmbulatorio(data, 'caps', true), [data]);
+  const guardiaProfesional = useMemo(() => groupByAmbulatorio(data, 'profesional', true), [data]);
+  const guardiaDiagnostico = useMemo(() => groupByAmbulatorio(data, 'diagnostico', true), [data]);
+  const guardiaCobertura = useMemo(() => groupByAmbulatorio(data, 'cobertura', true), [data]);
 
   // Cross tab remaining for AMBULATORIO view
   const crossTabConfig = useMemo(() => {

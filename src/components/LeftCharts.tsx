@@ -488,10 +488,10 @@ export default function LeftCharts({
       {/* 1. Promedio de Atenciones por Día */}
       <ChartCard title="Promedio de Atenciones por Día" isPrinting={isPrinting}>
         <PrintOptimizedContainer height={140} isPrinting={isPrinting} width={370}>
-          <BarChart data={ambDiasSemana} margin={{ top: 12, right: 10, left: -25, bottom: -10 }}>
+          <BarChart data={ambDiasSemana} margin={{ top: 15, right: 10, left: -25, bottom: -10 }}>
             <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
             <XAxis dataKey="name" tick={{ fontSize: 10 }} />
-            <YAxis tick={{ fontSize: 10 }} />
+            <YAxis tick={{ fontSize: 10 }} domain={[0, (dataMax: number) => Math.ceil(dataMax * 1.15)]} />
             <RechartsTooltip 
               cursor={{ fill: '#f1f5f9' }} 
               content={<DiaSemanaTooltip prefix="Promedio" />} 
@@ -506,12 +506,14 @@ export default function LeftCharts({
       {/* 1.b Distribución por Rango Etario */}
       <ChartCard title="Distribución por Rango Etario" isPrinting={isPrinting}>
         <PrintOptimizedContainer height={140} isPrinting={isPrinting} width={370}>
-          <BarChart data={ambEdades} margin={{ top: 5, right: 10, left: -25, bottom: -10 }}>
+          <BarChart data={ambEdades} margin={{ top: 15, right: 10, left: -25, bottom: -10 }}>
             <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
             <XAxis dataKey="name" tick={{ fontSize: 10 }} />
-            <YAxis tick={{ fontSize: 10 }} />
+            <YAxis tick={{ fontSize: 10 }} domain={[0, (dataMax: number) => Math.ceil(dataMax * 1.15)]} />
             <RechartsTooltip cursor={{ fill: '#f1f5f9' }} contentStyle={{ borderRadius: '4px', border: 'none', padding: '4px' }} />
-            <Bar dataKey="count" fill="#4f46e5" radius={[2, 2, 0, 0]} name="Pacientes" />
+            <Bar dataKey="count" fill="#4f46e5" radius={[2, 2, 0, 0]} name="Pacientes">
+              <LabelList dataKey="count" position="top" fill="#334155" fontSize={10} fontWeight="bold" />
+            </Bar>
           </BarChart>
         </PrintOptimizedContainer>
       </ChartCard>

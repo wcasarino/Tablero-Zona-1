@@ -1,6 +1,5 @@
 import React, { useMemo } from 'react';
 import { cn } from '../lib/utils';
-import { parseISO } from 'date-fns';
 
 export default function KPICards({ 
   data, 
@@ -11,9 +10,6 @@ export default function KPICards({
 }) {
   const metrics = useMemo(() => {
     const totalRecords = data.length;
-
-    const diasTotal = new Set(data.filter(d => d.fecha).map(d => d.fecha)).size;
-    const promedioDiario = diasTotal > 0 ? (totalRecords / diasTotal) : 0;
     
     if (activeTab === 'GUARDIA') {
       const diasTotal = new Set(data.filter(d => d.fecha).map(d => d.fecha)).size;
@@ -72,16 +68,24 @@ export default function KPICards({
       };
     }
 
-    const habilesData = data.filter(d => {
-      if (!d.fecha) return false;
-      const day = parseISO(d.fecha).getDay();
-      return day >= 1 && day <= 5;
-    });
-    const totalHabiles = habilesData.reduce((acc, d) => acc + (Number(d.atenciones) || 1), 0);
-    const diasHabiles = new Set(habilesData.map(d => d.fecha)).size;
-    const promedioHabiles = diasHabiles > 0 ? (totalHabiles / diasHabiles) : 0;
+    const totalAtenciones = data.reduce(
+      (acc, d) => acc + (d.atenciones !== undefined ? (Number(d.atenciones) || 0) : 1),
+      0
+    );
+    const atencionesExactSum = data.reduce((acc, d) => acc + (Number(d.atenciones) || 0), 0);
+    const noAtendidoRaw = data.reduce((acc, d) => acc + (Number(d.noAtendido) || 0), 0);
+    const ausenteRaw = data.reduce((acc, d) => acc + (Number(d.ausente) || 0), 0);
+    const suspendidoRaw = data.reduce((acc, d) => acc + (Number(d.suspendido) || 0), 0);
+    const anotadosRaw = atencionesExactSum + noAtendidoRaw + ausenteRaw + suspendidoRaw;
 
-    const totalAtenciones = data.reduce((acc, d) => acc + (Number(d.atenciones) || 1), 0);
+    const fmtIntPct = (num: number, den: number) =>
+      den > 0 ? Math.round((num / den) * 100) + '%' : '0%';
+
+    const totalAtencionesPct = fmtIntPct(atencionesExactSum, anotadosRaw);
+    const anotadosPct = anotadosRaw > 0 ? '100%' : '0%';
+    const noAtendidoPct = fmtIntPct(noAtendidoRaw, anotadosRaw);
+    const ausentePct = fmtIntPct(ausenteRaw, anotadosRaw);
+    const suspendidoPct = fmtIntPct(suspendidoRaw, anotadosRaw);
 
     const conTurnoCountRaw = data.reduce((acc, d) => {
       if (typeof d.conTurno === 'number') return acc + (Number(d.conTurno) || 0);
@@ -103,8 +107,8 @@ export default function KPICards({
       return acc + (t.includes('sin turno') || t.includes('inmediat') || t.includes('espont') ? 1 : 0);
     }, 0);
 
-    const conTurnoPct = totalAtenciones > 0 ? ((conTurnoCountRaw / totalAtenciones) * 100).toFixed(1) + '%' : '0.0%';
-    const sinTurnoPct = totalAtenciones > 0 ? ((sinTurnoCountRaw / totalAtenciones) * 100).toFixed(1) + '%' : '0.0%';
+    const conTurnoPct = fmtIntPct(conTurnoCountRaw, totalAtenciones);
+    const sinTurnoPct = fmtIntPct(sinTurnoCountRaw, totalAtenciones);
 
     // Canales BOT y CALL
     const botCountRaw = data.reduce((acc, d) => {
@@ -122,25 +126,54 @@ export default function KPICards({
     // CAPS es la diferencia de las CON TURNO menos BOT y CALL
     const capsCountRaw = Math.max(0, conTurnoCountRaw - botCountRaw - callCountRaw);
 
-    // Porcentajes de canales con respecto al total de CON TURNOS
-    const capsPct = conTurnoCountRaw > 0 ? ((capsCountRaw / conTurnoCountRaw) * 100).toFixed(1) + '%' : '0.0%';
-    const botPct = conTurnoCountRaw > 0 ? ((botCountRaw / conTurnoCountRaw) * 100).toFixed(1) + '%' : '0.0%';
-    const callPct = conTurnoCountRaw > 0 ? ((callCountRaw / conTurnoCountRaw) * 100).toFixed(1) + '%' : '0.0%';
+    // Porcentajes de canales con respecto al total de CON TURNOS (sin decimales)
+    const capsPct = fmtIntPct(capsCountRaw, conTurnoCountRaw);
+    const botPct = fmtIntPct(botCountRaw, conTurnoCountRaw);
+    const callPct = fmtIntPct(callCountRaw, conTurnoCountRaw);
+
+    // No Atendido, Ausente y Suspendido por canal (columnas AJ a AR)
+    const capsNoAteRaw = data.reduce((acc, d) => acc + (Number(d.capsNoAtendido) || 0), 0);
+    const capsAuseRaw = data.reduce((acc, d) => acc + (Number(d.capsAusente) || 0), 0);
+    const capsSuspRaw = data.reduce((acc, d) => acc + (Number(d.capsSuspendido) || 0), 0);
+
+    const botNoAteRaw = data.reduce((acc, d) => acc + (Number(d.botNoAtendido) || 0), 0);
+    const botAuseRaw = data.reduce((acc, d) => acc + (Number(d.botAusente) || 0), 0);
+    const botSuspRaw = data.reduce((acc, d) => acc + (Number(d.botSuspendido) || 0), 0);
+
+    const callNoAteRaw = data.reduce((acc, d) => acc + (Number(d.callNoAtendido) || 0), 0);
+    const callAuseRaw = data.reduce((acc, d) => acc + (Number(d.callAusente) || 0), 0);
+    const callSuspRaw = data.reduce((acc, d) => acc + (Number(d.callSuspendido) || 0), 0);
 
     return {
       totalAtenciones: totalAtenciones.toLocaleString('es-AR'),
+      totalAtencionesPct,
+      anotadosCount: anotadosRaw.toLocaleString('es-AR'),
+      anotadosPct,
+      noAtendidoCount: noAtendidoRaw.toLocaleString('es-AR'),
+      noAtendidoPct,
+      ausenteCount: ausenteRaw.toLocaleString('es-AR'),
+      ausentePct,
+      suspendidoCount: suspendidoRaw.toLocaleString('es-AR'),
+      suspendidoPct,
       conTurnoCount: conTurnoCountRaw.toLocaleString('es-AR'),
       conTurnoPct,
       sinTurnoCount: sinTurnoCountRaw.toLocaleString('es-AR'),
       sinTurnoPct,
       capsCount: capsCountRaw.toLocaleString('es-AR'),
       capsPct,
+      capsNoAte: capsNoAteRaw.toLocaleString('es-AR'),
+      capsAuse: capsAuseRaw.toLocaleString('es-AR'),
+      capsSusp: capsSuspRaw.toLocaleString('es-AR'),
       botCount: botCountRaw.toLocaleString('es-AR'),
       botPct,
+      botNoAte: botNoAteRaw.toLocaleString('es-AR'),
+      botAuse: botAuseRaw.toLocaleString('es-AR'),
+      botSusp: botSuspRaw.toLocaleString('es-AR'),
       callCount: callCountRaw.toLocaleString('es-AR'),
       callPct,
-      promedioHabiles: promedioHabiles.toFixed(1),
-      diasTotal,
+      callNoAte: callNoAteRaw.toLocaleString('es-AR'),
+      callAuse: callAuseRaw.toLocaleString('es-AR'),
+      callSusp: callSuspRaw.toLocaleString('es-AR'),
     };
   }, [data, activeTab]);
 
@@ -210,15 +243,70 @@ export default function KPICards({
   }
 
   return (
-    <div className="grid gap-2 grid-cols-2 sm:grid-cols-2 lg:grid-cols-4">
-      {/* 1. TOTAL ATENCIONES */}
-      <div className="bg-white border-l-4 border-blue-500 p-3 shadow-xs rounded flex flex-col justify-center min-h-[78px]">
-        <div className="text-[10px] text-slate-500 font-bold uppercase tracking-tight">TOTAL ATENCIONES</div>
-        <div className="text-2xl font-black text-slate-900 mt-1">{metrics.totalAtenciones}</div>
+    <div className="grid gap-2 grid-cols-1 lg:grid-cols-12 items-stretch">
+      {/* 1. TOTAL ATENCIONES + ANOTADOS / DETALLE */}
+      <div className="bg-white border-l-4 border-blue-500 px-3 py-1.5 shadow-xs rounded flex items-center justify-between gap-2.5 min-h-[78px] lg:col-span-4">
+        <div className="flex flex-col justify-center shrink-0">
+          <div className="text-[10px] text-slate-500 font-bold uppercase tracking-tight">TOTAL ATENCIONES</div>
+          <div className="flex items-baseline gap-1 mt-0.5">
+            <span className="text-xl xl:text-2xl font-black text-slate-900">{metrics.totalAtenciones}</span>
+            <span className="text-[11px] font-mono font-bold text-blue-700">({metrics.totalAtencionesPct})</span>
+          </div>
+        </div>
+
+        <div className="border-l border-slate-100 pl-3 flex-1 min-w-0">
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="border-b border-slate-100">
+                <th className="pb-0.5 text-left text-[10px] text-slate-600 font-bold uppercase tracking-tight">Anotados</th>
+                <th className="pb-0.5 text-right text-[11px] font-mono font-extrabold text-blue-700 pr-2">{metrics.anotadosCount}</th>
+                <th className="pb-0.5 text-right text-[10px] font-mono font-bold text-blue-700 w-10">{metrics.anotadosPct}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              <tr>
+                <td className="py-0.5 text-slate-700 font-bold text-[10px] flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500 inline-block shrink-0"></span>
+                  No Atendidos
+                </td>
+                <td className="py-0.5 text-right font-mono font-bold text-slate-800 text-[10px] pr-2">
+                  {metrics.noAtendidoCount}
+                </td>
+                <td className="py-0.5 text-right font-mono font-semibold text-amber-700 text-[10px] w-10">
+                  {metrics.noAtendidoPct}
+                </td>
+              </tr>
+              <tr>
+                <td className="py-0.5 text-slate-700 font-bold text-[10px] flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-rose-500 inline-block shrink-0"></span>
+                  Ausentes
+                </td>
+                <td className="py-0.5 text-right font-mono font-bold text-slate-800 text-[10px] pr-2">
+                  {metrics.ausenteCount}
+                </td>
+                <td className="py-0.5 text-right font-mono font-semibold text-rose-700 text-[10px] w-10">
+                  {metrics.ausentePct}
+                </td>
+              </tr>
+              <tr>
+                <td className="py-0.5 text-slate-700 font-bold text-[10px] flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-slate-500 inline-block shrink-0"></span>
+                  Suspendidos
+                </td>
+                <td className="py-0.5 text-right font-mono font-bold text-slate-800 text-[10px] pr-2">
+                  {metrics.suspendidoCount}
+                </td>
+                <td className="py-0.5 text-right font-mono font-semibold text-slate-600 text-[10px] w-10">
+                  {metrics.suspendidoPct}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </div>
 
       {/* 2. TABLA CON TURNO / SIN TURNO */}
-      <div className="bg-white border-l-4 border-emerald-500 px-3 py-1.5 shadow-xs rounded flex flex-col justify-between min-h-[78px]">
+      <div className="bg-white border-l-4 border-emerald-500 px-3 py-1.5 shadow-xs rounded flex flex-col justify-between min-h-[78px] lg:col-span-3">
         <div className="flex justify-between items-center mb-0.5">
           <span className="text-[10px] text-slate-500 font-bold uppercase tracking-tight">CON / SIN TURNO</span>
           <span className="text-[8.5px] text-slate-400 font-semibold">% S/ TOTAL</span>
@@ -254,23 +342,39 @@ export default function KPICards({
       </div>
 
       {/* 3. TABLA PROGRAMADOS */}
-      <div className="bg-white border-l-4 border-indigo-500 px-3 py-1.5 shadow-xs rounded flex flex-col justify-between min-h-[78px]">
+      <div className="bg-white border-l-4 border-indigo-500 px-3 py-1.5 shadow-xs rounded flex flex-col justify-between min-h-[78px] lg:col-span-5">
         <div className="flex justify-between items-center mb-0.5">
           <span className="text-[10px] text-slate-500 font-bold uppercase tracking-tight">PROGRAMADOS</span>
           <span className="text-[8.5px] text-slate-400 font-semibold">% S/ C.TURNO</span>
         </div>
         <table className="w-full text-xs">
+          <thead>
+            <tr className="border-b border-slate-100 text-[9px] text-slate-400 font-bold uppercase tracking-tight">
+              <th className="pb-0.5 text-left font-bold"></th>
+              <th className="pb-0.5 text-right font-bold pr-2">Atendidos</th>
+              <th className="pb-0.5 text-right font-bold px-1.5">No Ate</th>
+              <th className="pb-0.5 text-right font-bold px-1.5">Ause</th>
+              <th className="pb-0.5 text-right font-bold pl-1.5">Susp</th>
+            </tr>
+          </thead>
           <tbody className="divide-y divide-slate-100">
             <tr>
               <td className="py-0.5 text-indigo-900 font-bold text-[10px] flex items-center gap-1.5">
                 <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 inline-block shrink-0"></span>
                 CAPS
               </td>
-              <td className="py-0.5 text-right font-mono font-bold text-slate-800 text-[10px] pr-2">
-                {metrics.capsCount}
+              <td className="py-0.5 text-right font-mono text-[10px] pr-2 whitespace-nowrap">
+                <span className="font-bold text-slate-800">{metrics.capsCount}</span>
+                <span className="font-semibold text-indigo-700 ml-1">({metrics.capsPct})</span>
               </td>
-              <td className="py-0.5 text-right font-mono font-semibold text-indigo-700 text-[10px] w-12">
-                {metrics.capsPct}
+              <td className="py-0.5 text-right font-mono font-bold text-amber-800 text-[10px] px-1.5">
+                {metrics.capsNoAte}
+              </td>
+              <td className="py-0.5 text-right font-mono font-bold text-rose-800 text-[10px] px-1.5">
+                {metrics.capsAuse}
+              </td>
+              <td className="py-0.5 text-right font-mono font-bold text-slate-600 text-[10px] pl-1.5">
+                {metrics.capsSusp}
               </td>
             </tr>
             <tr>
@@ -278,11 +382,18 @@ export default function KPICards({
                 <span className="w-1.5 h-1.5 rounded-full bg-blue-500 inline-block shrink-0"></span>
                 BOT
               </td>
-              <td className="py-0.5 text-right font-mono font-bold text-slate-800 text-[10px] pr-2">
-                {metrics.botCount}
+              <td className="py-0.5 text-right font-mono text-[10px] pr-2 whitespace-nowrap">
+                <span className="font-bold text-slate-800">{metrics.botCount}</span>
+                <span className="font-semibold text-blue-700 ml-1">({metrics.botPct})</span>
               </td>
-              <td className="py-0.5 text-right font-mono font-semibold text-blue-700 text-[10px] w-12">
-                {metrics.botPct}
+              <td className="py-0.5 text-right font-mono font-bold text-amber-800 text-[10px] px-1.5">
+                {metrics.botNoAte}
+              </td>
+              <td className="py-0.5 text-right font-mono font-bold text-rose-800 text-[10px] px-1.5">
+                {metrics.botAuse}
+              </td>
+              <td className="py-0.5 text-right font-mono font-bold text-slate-600 text-[10px] pl-1.5">
+                {metrics.botSusp}
               </td>
             </tr>
             <tr>
@@ -290,22 +401,24 @@ export default function KPICards({
                 <span className="w-1.5 h-1.5 rounded-full bg-purple-500 inline-block shrink-0"></span>
                 CALL
               </td>
-              <td className="py-0.5 text-right font-mono font-bold text-slate-800 text-[10px] pr-2">
-                {metrics.callCount}
+              <td className="py-0.5 text-right font-mono text-[10px] pr-2 whitespace-nowrap">
+                <span className="font-bold text-slate-800">{metrics.callCount}</span>
+                <span className="font-semibold text-purple-700 ml-1">({metrics.callPct})</span>
               </td>
-              <td className="py-0.5 text-right font-mono font-semibold text-purple-700 text-[10px] w-12">
-                {metrics.callPct}
+              <td className="py-0.5 text-right font-mono font-bold text-amber-800 text-[10px] px-1.5">
+                {metrics.callNoAte}
+              </td>
+              <td className="py-0.5 text-right font-mono font-bold text-rose-800 text-[10px] px-1.5">
+                {metrics.callAuse}
+              </td>
+              <td className="py-0.5 text-right font-mono font-bold text-slate-600 text-[10px] pl-1.5">
+                {metrics.callSusp}
               </td>
             </tr>
           </tbody>
         </table>
       </div>
 
-      {/* 4. TOTAL DÍAS */}
-      <div className="bg-white border-l-4 border-purple-500 p-3 shadow-xs rounded flex flex-col justify-center min-h-[78px]">
-        <div className="text-[10px] text-slate-500 font-bold uppercase tracking-tight">TOTAL DÍAS</div>
-        <div className="text-2xl font-black text-slate-900 mt-1">{metrics.diasTotal}</div>
-      </div>
     </div>
   );
 }

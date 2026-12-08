@@ -308,6 +308,39 @@ export default function App() {
     let parsedAgendas: Agenda[] = [];
     let parsedFechaAgenda: FechaAgenda | null = null;
 
+    const normalizeDniPro = (raw: any, emptyFallback = ''): string => {
+      if (raw === undefined || raw === null) return emptyFallback;
+      if (typeof raw === 'number') {
+        return isNaN(raw) || raw <= 0 ? emptyFallback : String(Math.trunc(raw));
+      }
+      const str = String(raw).trim();
+      if (!str || str === '-') return emptyFallback;
+      const digitsOnly = str.replace(/[.\s]/g, '');
+      if (/^\d+$/.test(digitsOnly)) {
+        const num = Number(digitsOnly);
+        return num > 0 ? String(num) : emptyFallback;
+      }
+      const asNum = Number(str);
+      if (!isNaN(asNum) && asNum > 0) {
+        return String(Math.trunc(asNum));
+      }
+      return str;
+    };
+
+    const parseExcelSerialDate = (serial: number): string | null => {
+      try {
+        const parsed = XLSX.SSF.parse_date_code(serial);
+        if (parsed && parsed.y && parsed.m && parsed.d) {
+          return `${parsed.y}-${String(parsed.m).padStart(2, '0')}-${String(parsed.d).padStart(2, '0')}`;
+        }
+      } catch {}
+      const dateObj = new Date(Math.round((serial - 25569) * 86400 * 1000));
+      if (!isNaN(dateObj.getTime())) {
+        return format(dateObj, 'yyyy-MM-dd');
+      }
+      return null;
+    };
+
     // 1. Validar y procesar hoja Turnos
     if (turnosSheetName) {
       const worksheet = workbook.Sheets[turnosSheetName];
@@ -319,7 +352,11 @@ export default function App() {
         'Atenciones', 'Fem', 'Masc', 'F-0-18 años', 'F-18-29 años', 'F-30-49 años', 'F-50-64 años', 'F-65+ años',
         'M-0-18 años', 'M-18-29 años', 'M-30-49 años', 'M-50-64 años', 'M-65+ años',
         'M', 'T', 'N', 'Sin Turno', 'Con Turno', 'CAPS', 'BOT', 'CALL',
-        'En el Día', 'El día anterior', 'En la Semana', 'Resto', 'Agenda'
+        'En el Día', 'El día anterior', 'En la Semana', 'Resto', 'Agenda',
+        'NO ATENDIDO', 'AUSENTE', 'SUSPENDIDO',
+        'CAPS NO ATENDIDO', 'CAPS AUSENTE', 'CAPS SUSPENDIDO',
+        'BOT NO ATENDIDO', 'BOT AUSENTE', 'BOT SUSPENDIDO',
+        'CALL NO ATENDIDO', 'CALL AUSENTE', 'CALL SUSPENDIDO'
       ];
 
       const norm = (s: any) =>
@@ -340,10 +377,10 @@ export default function App() {
         }
       }
 
-      if (headers.length < 32 || missingTurnos.length > 0) {
+      if (headers.length < 44 || missingTurnos.length > 0) {
         errors.push(...missingTurnos);
-        if (headers.length < 32) {
-          errors.push(`La hoja "Turnos" solo contiene ${headers.length} columnas con datos (deben ser 32 de la A a la AF).`);
+        if (headers.length < 44) {
+          errors.push(`La hoja "Turnos" solo contiene ${headers.length} columnas con datos (deben ser 44 de la A a la AR).`);
         }
       } else {
         const parseFecha = (fechaRaw: any): string => {
@@ -419,8 +456,20 @@ export default function App() {
             const enLaSemana = Number(row[29]) || 0;
             const resto = Number(row[30]) || 0;
             const agenda = String(row[31] ?? '').trim();
+            const noAtendido = Number(row[32]) || 0;
+            const ausente = Number(row[33]) || 0;
+            const suspendido = Number(row[34]) || 0;
+            const capsNoAtendido = Number(row[35]) || 0;
+            const capsAusente = Number(row[36]) || 0;
+            const capsSuspendido = Number(row[37]) || 0;
+            const botNoAtendido = Number(row[38]) || 0;
+            const botAusente = Number(row[39]) || 0;
+            const botSuspendido = Number(row[40]) || 0;
+            const callNoAtendido = Number(row[41]) || 0;
+            const callAusente = Number(row[42]) || 0;
+            const callSuspendido = Number(row[43]) || 0;
 
-            const dniPro = String(row[5] ?? '-').trim();
+            const dniPro = normalizeDniPro(row[5], '-');
             const fechaStr = parseFecha(row[4]);
 
             return {
@@ -457,6 +506,18 @@ export default function App() {
               enLaSemana,
               resto,
               agenda,
+              noAtendido,
+              ausente,
+              suspendido,
+              capsNoAtendido,
+              capsAusente,
+              capsSuspendido,
+              botNoAtendido,
+              botAusente,
+              botSuspendido,
+              callNoAtendido,
+              callAusente,
+              callSuspendido,
               // Compatibility fields
               tipo: conTurno > 0 ? 'Con Turno' : 'Sin Turno',
               anotador: canalBot > 0 ? 'BOT' : (canalCall > 0 ? 'CALL' : 'CAPS'),
@@ -500,7 +561,7 @@ export default function App() {
           }
         } else {
           parsedProfesionales = jsonData.map((row: any, i: number) => {
-            const dniProVal = String(row['DNI-PRO'] || row['dni-pro'] || row['DNI_PRO'] || row['Dni-Pro'] || '').trim();
+            const dniProVal = normalizeDniPro(row['DNI-PRO'] ?? row['dni-pro'] ?? row['DNI_PRO'] ?? row['Dni-Pro'], '');
             const cargaHVal = String(row['CargaH'] || row['cargah'] || row['Carga H'] || row['CARGAH'] || '').trim();
             const turEspVal = String(row['TurEsp'] || row['turesp'] || row['Tur Esp'] || row['TURESP'] || '').trim();
             const profesionalVal = String(row['Profesional'] || row['profesional'] || row['PROFESIONAL'] || '').trim();
@@ -565,7 +626,7 @@ export default function App() {
                    fechaStr = fechaRaw;
                 }
               } else if (typeof fechaRaw === 'number') {
-                fechaStr = format(new Date(Math.round((fechaRaw - 25569) * 86400 * 1000)), 'yyyy-MM-dd');
+                fechaStr = parseExcelSerialDate(fechaRaw) || format(new Date(), 'yyyy-MM-dd');
               }
               if (!fechaStr) fechaStr = format(new Date(), 'yyyy-MM-dd');
 
@@ -668,7 +729,7 @@ export default function App() {
                 dispoTBot: toNum(row['DispoTBot'] ?? row['dispoTBot'] ?? row['dispotbot'] ?? row['DISPOTBOT']),
                 dispoTCall: toNum(row['DispoTCall'] ?? row['dispoTCall'] ?? row['dispotcall'] ?? row['DISPOTCALL']),
                 dispoTWid: toNum(row['DispoTWid'] ?? row['dispoTWid'] ?? row['dispotwid'] ?? row['DISPOTWID']),
-                dniPro: String(row['DNIPRO'] || row['dnipro'] || row['DNI-PRO'] || row['dni-pro'] || row['DNI_PRO'] || row['DniPro'] || '').trim(),
+                dniPro: normalizeDniPro(row['DNIPRO'] ?? row['dnipro'] ?? row['DNI-PRO'] ?? row['dni-pro'] ?? row['DNI_PRO'] ?? row['DniPro'], ''),
               };
             });
           }
@@ -699,8 +760,7 @@ export default function App() {
           } else {
             const num = Number(rawVal);
             if (!isNaN(num) && num > 10000 && num < 100000) {
-              const jsDate = new Date(Math.round((num - 25569) * 86400 * 1000));
-              dateStr = format(jsDate, 'yyyy-MM-dd');
+              dateStr = parseExcelSerialDate(num) || '';
             } else {
               const str = String(rawVal).trim();
               const ddmmyyyy = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
@@ -745,7 +805,7 @@ export default function App() {
 
     try {
       const buffer = await fetchGoogleSheetBuffer();
-      const workbook = XLSX.read(buffer, { type: 'array', cellDates: true });
+      const workbook = XLSX.read(buffer, { type: 'array', cellDates: false });
       const { errors, turnos: pTurnos, guardias: pGuardias, profesionales: pProfs, agendas: pAgendas, fechaAgenda: pFechaAgenda } = processWorkbookData(workbook);
 
       if (errors.length > 0) {
@@ -769,26 +829,34 @@ export default function App() {
         return;
       }
 
+      const safeSaveLocal = (key: string, val: unknown) => {
+        try {
+          localStorage.setItem(key, JSON.stringify(val));
+        } catch (storageErr) {
+          console.warn(`No se pudo guardar ${key} en localStorage:`, storageErr);
+        }
+      };
+
       if (isLocalMode) {
         if (hasTurnosToSave) {
           setTurnos(pTurnos);
-          localStorage.setItem('remixed_turnos', JSON.stringify(pTurnos));
+          safeSaveLocal('remixed_turnos', pTurnos);
         }
         if (hasGuardiasToSave) {
           setGuardias(pGuardias);
-          localStorage.setItem('remixed_guardias', JSON.stringify(pGuardias));
+          safeSaveLocal('remixed_guardias', pGuardias);
         }
         if (hasProfsToSave) {
           setProfesionales(pProfs);
-          localStorage.setItem('remixed_profesionales', JSON.stringify(pProfs));
+          safeSaveLocal('remixed_profesionales', pProfs);
         }
         if (hasAgendasToSave) {
           setAgendas(pAgendas);
-          localStorage.setItem('remixed_agendas', JSON.stringify(pAgendas));
+          safeSaveLocal('remixed_agendas', pAgendas);
         }
         if (hasFechaAgendaToSave && pFechaAgenda) {
           setFechaAgenda(pFechaAgenda);
-          localStorage.setItem('remixed_fecha_agenda', JSON.stringify(pFechaAgenda));
+          safeSaveLocal('remixed_fecha_agenda', pFechaAgenda);
         }
       } else {
         const savePromises = [];
@@ -802,23 +870,23 @@ export default function App() {
 
         if (hasTurnosToSave) {
           setTurnos(pTurnos);
-          localStorage.setItem('remixed_turnos', JSON.stringify(pTurnos));
+          safeSaveLocal('remixed_turnos', pTurnos);
         }
         if (hasGuardiasToSave) {
           setGuardias(pGuardias);
-          localStorage.setItem('remixed_guardias', JSON.stringify(pGuardias));
+          safeSaveLocal('remixed_guardias', pGuardias);
         }
         if (hasProfsToSave) {
           setProfesionales(pProfs);
-          localStorage.setItem('remixed_profesionales', JSON.stringify(pProfs));
+          safeSaveLocal('remixed_profesionales', pProfs);
         }
         if (hasAgendasToSave) {
           setAgendas(pAgendas);
-          localStorage.setItem('remixed_agendas', JSON.stringify(pAgendas));
+          safeSaveLocal('remixed_agendas', pAgendas);
         }
         if (hasFechaAgendaToSave && pFechaAgenda) {
           setFechaAgenda(pFechaAgenda);
-          localStorage.setItem('remixed_fecha_agenda', JSON.stringify(pFechaAgenda));
+          safeSaveLocal('remixed_fecha_agenda', pFechaAgenda);
         }
       }
 
@@ -1141,40 +1209,52 @@ export default function App() {
               </p>
               
               <div className="mb-4">
-                <h4 className="text-xs font-bold text-slate-700 mb-1 bg-slate-100 p-1 rounded font-sans uppercase">1. Hoja "Turnos" (32 Columnas de la A a la AF)</h4>
+                <h4 className="text-xs font-bold text-slate-700 mb-1 bg-slate-100 p-1 rounded font-sans uppercase">1. Hoja "Turnos" (44 Columnas de la A a la AR)</h4>
                 <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 text-[10px] font-mono text-slate-600 grid grid-cols-3 gap-x-2 gap-y-1 shadow-inner">
                   <div>A: <span className="font-semibold text-slate-800">Dpto</span></div>
-                  <div>L: <span className="font-semibold text-slate-800">F-30-49 años</span></div>
-                  <div>W: <span className="font-semibold text-slate-800">Sin Turno</span></div>
-                  <div>B: <span className="font-semibold text-slate-800">CAPS</span></div>
-                  <div>M: <span className="font-semibold text-slate-800">F-50-64 años</span></div>
-                  <div>X: <span className="font-semibold text-slate-800">Con Turno</span></div>
-                  <div>C: <span className="font-semibold text-slate-800">Especialidad</span></div>
-                  <div>N: <span className="font-semibold text-slate-800">F-65+ años</span></div>
-                  <div>Y: <span className="font-semibold text-slate-800">CAPS</span></div>
-                  <div>D: <span className="font-semibold text-slate-800">Profesional</span></div>
-                  <div>O: <span className="font-semibold text-slate-800">M-0-18 años</span></div>
-                  <div>Z: <span className="font-semibold text-slate-800">BOT</span></div>
-                  <div>E: <span className="font-semibold text-slate-800">Fecha</span></div>
                   <div>P: <span className="font-semibold text-slate-800">M-18-29 años</span></div>
-                  <div>AA: <span className="font-semibold text-slate-800">CALL</span></div>
-                  <div>F: <span className="font-semibold text-slate-800">DNI-PRO</span></div>
-                  <div>Q: <span className="font-semibold text-slate-800">M-30-49 años</span></div>
-                  <div>AB: <span className="font-semibold text-slate-800">En el Día</span></div>
-                  <div>G: <span className="font-semibold text-slate-800">Atenciones</span></div>
-                  <div>R: <span className="font-semibold text-slate-800">M-50-64 años</span></div>
-                  <div>AC: <span className="font-semibold text-slate-800">El día anterior</span></div>
-                  <div>H: <span className="font-semibold text-slate-800">Fem</span></div>
-                  <div>S: <span className="font-semibold text-slate-800">M-65+ años</span></div>
-                  <div>AD: <span className="font-semibold text-slate-800">En la Semana</span></div>
-                  <div>I: <span className="font-semibold text-slate-800">Masc</span></div>
-                  <div>T: <span className="font-semibold text-slate-800">M</span></div>
                   <div>AE: <span className="font-semibold text-slate-800">Resto</span></div>
-                  <div>J: <span className="font-semibold text-slate-800">F-0-18 años</span></div>
-                  <div>U: <span className="font-semibold text-slate-800">T</span></div>
+                  <div>B: <span className="font-semibold text-slate-800">CAPS</span></div>
+                  <div>Q: <span className="font-semibold text-slate-800">M-30-49 años</span></div>
                   <div>AF: <span className="font-semibold text-slate-800">Agenda</span></div>
-                  <div>K: <span className="font-semibold text-slate-800">F-18-29 años</span></div>
+                  <div>C: <span className="font-semibold text-slate-800">Especialidad</span></div>
+                  <div>R: <span className="font-semibold text-slate-800">M-50-64 años</span></div>
+                  <div>AG: <span className="font-semibold text-slate-800">NO ATENDIDO</span></div>
+                  <div>D: <span className="font-semibold text-slate-800">Profesional</span></div>
+                  <div>S: <span className="font-semibold text-slate-800">M-65+ años</span></div>
+                  <div>AH: <span className="font-semibold text-slate-800">AUSENTE</span></div>
+                  <div>E: <span className="font-semibold text-slate-800">Fecha</span></div>
+                  <div>T: <span className="font-semibold text-slate-800">M</span></div>
+                  <div>AI: <span className="font-semibold text-slate-800">SUSPENDIDO</span></div>
+                  <div>F: <span className="font-semibold text-slate-800">DNI-PRO</span></div>
+                  <div>U: <span className="font-semibold text-slate-800">T</span></div>
+                  <div>AJ: <span className="font-semibold text-slate-800">CAPS NO ATENDIDO</span></div>
+                  <div>G: <span className="font-semibold text-slate-800">Atenciones</span></div>
                   <div>V: <span className="font-semibold text-slate-800">N</span></div>
+                  <div>AK: <span className="font-semibold text-slate-800">CAPS AUSENTE</span></div>
+                  <div>H: <span className="font-semibold text-slate-800">Fem</span></div>
+                  <div>W: <span className="font-semibold text-slate-800">Sin Turno</span></div>
+                  <div>AL: <span className="font-semibold text-slate-800">CAPS SUSPENDIDO</span></div>
+                  <div>I: <span className="font-semibold text-slate-800">Masc</span></div>
+                  <div>X: <span className="font-semibold text-slate-800">Con Turno</span></div>
+                  <div>AM: <span className="font-semibold text-slate-800">BOT NO ATENDIDO</span></div>
+                  <div>J: <span className="font-semibold text-slate-800">F-0-18 años</span></div>
+                  <div>Y: <span className="font-semibold text-slate-800">CAPS</span></div>
+                  <div>AN: <span className="font-semibold text-slate-800">BOT AUSENTE</span></div>
+                  <div>K: <span className="font-semibold text-slate-800">F-18-29 años</span></div>
+                  <div>Z: <span className="font-semibold text-slate-800">BOT</span></div>
+                  <div>AO: <span className="font-semibold text-slate-800">BOT SUSPENDIDO</span></div>
+                  <div>L: <span className="font-semibold text-slate-800">F-30-49 años</span></div>
+                  <div>AA: <span className="font-semibold text-slate-800">CALL</span></div>
+                  <div>AP: <span className="font-semibold text-slate-800">CALL NO ATENDIDO</span></div>
+                  <div>M: <span className="font-semibold text-slate-800">F-50-64 años</span></div>
+                  <div>AB: <span className="font-semibold text-slate-800">En el Día</span></div>
+                  <div>AQ: <span className="font-semibold text-slate-800">CALL AUSENTE</span></div>
+                  <div>N: <span className="font-semibold text-slate-800">F-65+ años</span></div>
+                  <div>AC: <span className="font-semibold text-slate-800">El día anterior</span></div>
+                  <div>AR: <span className="font-semibold text-slate-800">CALL SUSPENDIDO</span></div>
+                  <div>O: <span className="font-semibold text-slate-800">M-0-18 años</span></div>
+                  <div>AD: <span className="font-semibold text-slate-800">En la Semana</span></div>
                   <div></div>
                 </div>
               </div>

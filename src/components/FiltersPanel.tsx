@@ -266,9 +266,14 @@ export default function FiltersPanel({
     const tableData: any[] = [];
     
     profesionales.forEach(pro => {
+      const proNum = Number(String(pro.dniPro ?? '').replace(/[.\s]/g, ''));
       const turnosPro = allData.filter(t => {
         if (!t.dniPro || !pro.dniPro) return false;
-        return t.dniPro.trim().toLowerCase() === pro.dniPro.trim().toLowerCase();
+        const tNum = Number(String(t.dniPro ?? '').replace(/[.\s]/g, ''));
+        if (!isNaN(proNum) && proNum > 0 && !isNaN(tNum) && tNum > 0) {
+          return tNum === proNum;
+        }
+        return String(t.dniPro).trim().toLowerCase() === String(pro.dniPro).trim().toLowerCase();
       });
       if (turnosPro.length > 0) {
         const combos = new Set<string>();

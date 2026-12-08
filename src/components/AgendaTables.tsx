@@ -119,6 +119,10 @@ export default function AgendaTables({ data, profesionales = [], isPrinting = fa
         const val = String(p.cargaH ?? '-').trim();
         map.set(key, val);
         map.set(key.toLowerCase(), val);
+        const num = Number(key.replace(/[.\s]/g, ''));
+        if (!isNaN(num) && num > 0) {
+          map.set(String(Math.trunc(num)), val);
+        }
       }
     });
     return map;
@@ -127,6 +131,11 @@ export default function AgendaTables({ data, profesionales = [], isPrinting = fa
   const getCargaH = (dniPro?: string): string => {
     if (!dniPro) return '-';
     const clean = String(dniPro).trim();
+    const num = Number(clean.replace(/[.\s]/g, ''));
+    if (!isNaN(num) && num > 0) {
+      const byNum = profMap.get(String(Math.trunc(num)));
+      if (byNum !== undefined) return byNum;
+    }
     return profMap.get(clean) || profMap.get(clean.toLowerCase()) || '-';
   };
 

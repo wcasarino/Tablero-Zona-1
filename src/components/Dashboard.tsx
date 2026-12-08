@@ -78,7 +78,8 @@ export default function Dashboard({
             profesionales={profesionales} 
             isPrinting={isPrinting} 
             activeTab={activeTab} 
-            setFilters={setFilters} 
+            setFilters={setFilters}
+            filters={filters}
           />
         </div>
 

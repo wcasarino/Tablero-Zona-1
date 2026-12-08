@@ -31,6 +31,19 @@ export interface Turno {
   diaAnterior: number;
   enLaSemana: number;
   resto: number;
+  agenda?: string;
+  noAtendido?: number;
+  ausente?: number;
+  suspendido?: number;
+  capsNoAtendido?: number;
+  capsAusente?: number;
+  capsSuspendido?: number;
+  botNoAtendido?: number;
+  botAusente?: number;
+  botSuspendido?: number;
+  callNoAtendido?: number;
+  callAusente?: number;
+  callSuspendido?: number;
 
   // Optional/compatibility fields
   tipo?: 'Atención Inmediata' | 'Programado' | 'SobreTurno' | 'Con Turno' | 'Sin Turno' | string;
@@ -43,7 +56,6 @@ export interface Turno {
   dias?: number;
   anotador?: string;
   diaSemana?: string;
-  agenda?: string;
 }
 
 export interface Profesional {

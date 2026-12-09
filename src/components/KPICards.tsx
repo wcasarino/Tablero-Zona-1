@@ -131,6 +131,11 @@ export default function KPICards({
     const botPct = fmtIntPct(botCountRaw, conTurnoCountRaw);
     const callPct = fmtIntPct(callCountRaw, conTurnoCountRaw);
 
+    // Columnas Y, Z, AA directas para total anotado por cada canal
+    const capsYRaw = data.reduce((acc, d) => acc + (Number(d.canalCaps) || 0), 0);
+    const botZRaw = data.reduce((acc, d) => acc + (Number(d.canalBot) || 0), 0);
+    const callAARaw = data.reduce((acc, d) => acc + (Number(d.canalCall) || 0), 0);
+
     // No Atendido, Ausente y Suspendido por canal (columnas AJ a AR)
     const capsNoAteRaw = data.reduce((acc, d) => acc + (Number(d.capsNoAtendido) || 0), 0);
     const capsAuseRaw = data.reduce((acc, d) => acc + (Number(d.capsAusente) || 0), 0);
@@ -143,6 +148,23 @@ export default function KPICards({
     const callNoAteRaw = data.reduce((acc, d) => acc + (Number(d.callNoAtendido) || 0), 0);
     const callAuseRaw = data.reduce((acc, d) => acc + (Number(d.callAusente) || 0), 0);
     const callSuspRaw = data.reduce((acc, d) => acc + (Number(d.callSuspendido) || 0), 0);
+
+    // Total anotado por cada canal (Y/Z/AA + NoAte + Ause + Susp)
+    const capsAnotadoRaw = capsYRaw + capsNoAteRaw + capsAuseRaw + capsSuspRaw;
+    const botAnotadoRaw = botZRaw + botNoAteRaw + botAuseRaw + botSuspRaw;
+    const callAnotadoRaw = callAARaw + callNoAteRaw + callAuseRaw + callSuspRaw;
+
+    const capsNoAtePct = fmtIntPct(capsNoAteRaw, capsAnotadoRaw);
+    const capsAusePct = fmtIntPct(capsAuseRaw, capsAnotadoRaw);
+    const capsSuspPct = fmtIntPct(capsSuspRaw, capsAnotadoRaw);
+
+    const botNoAtePct = fmtIntPct(botNoAteRaw, botAnotadoRaw);
+    const botAusePct = fmtIntPct(botAuseRaw, botAnotadoRaw);
+    const botSuspPct = fmtIntPct(botSuspRaw, botAnotadoRaw);
+
+    const callNoAtePct = fmtIntPct(callNoAteRaw, callAnotadoRaw);
+    const callAusePct = fmtIntPct(callAuseRaw, callAnotadoRaw);
+    const callSuspPct = fmtIntPct(callSuspRaw, callAnotadoRaw);
 
     return {
       totalAtenciones: totalAtenciones.toLocaleString('es-AR'),
@@ -162,18 +184,27 @@ export default function KPICards({
       capsCount: capsCountRaw.toLocaleString('es-AR'),
       capsPct,
       capsNoAte: capsNoAteRaw.toLocaleString('es-AR'),
+      capsNoAtePct,
       capsAuse: capsAuseRaw.toLocaleString('es-AR'),
+      capsAusePct,
       capsSusp: capsSuspRaw.toLocaleString('es-AR'),
+      capsSuspPct,
       botCount: botCountRaw.toLocaleString('es-AR'),
       botPct,
       botNoAte: botNoAteRaw.toLocaleString('es-AR'),
+      botNoAtePct,
       botAuse: botAuseRaw.toLocaleString('es-AR'),
+      botAusePct,
       botSusp: botSuspRaw.toLocaleString('es-AR'),
+      botSuspPct,
       callCount: callCountRaw.toLocaleString('es-AR'),
       callPct,
       callNoAte: callNoAteRaw.toLocaleString('es-AR'),
+      callNoAtePct,
       callAuse: callAuseRaw.toLocaleString('es-AR'),
+      callAusePct,
       callSusp: callSuspRaw.toLocaleString('es-AR'),
+      callSuspPct,
     };
   }, [data, activeTab]);
 
@@ -345,16 +376,16 @@ export default function KPICards({
       <div className="bg-white border-l-4 border-indigo-500 px-3 py-1.5 shadow-xs rounded flex flex-col justify-between min-h-[78px] lg:col-span-5">
         <div className="flex justify-between items-center mb-0.5">
           <span className="text-[10px] text-slate-500 font-bold uppercase tracking-tight">PROGRAMADOS</span>
-          <span className="text-[8.5px] text-slate-400 font-semibold">% S/ C.TURNO</span>
+          <span className="text-[8.5px] text-slate-400 font-semibold">% S/ C.TURNO · % S/ ANOT. CANAL</span>
         </div>
         <table className="w-full text-xs">
           <thead>
             <tr className="border-b border-slate-100 text-[9px] text-slate-400 font-bold uppercase tracking-tight">
               <th className="pb-0.5 text-left font-bold"></th>
-              <th className="pb-0.5 text-right font-bold pr-2">Atendidos</th>
-              <th className="pb-0.5 text-right font-bold px-1.5">No Ate</th>
-              <th className="pb-0.5 text-right font-bold px-1.5">Ause</th>
-              <th className="pb-0.5 text-right font-bold pl-1.5">Susp</th>
+              <th className="pb-0.5 text-right font-bold pr-1.5">Atendidos</th>
+              <th className="pb-0.5 text-right font-bold px-1">No Ate</th>
+              <th className="pb-0.5 text-right font-bold px-1">Ause</th>
+              <th className="pb-0.5 text-right font-bold pl-1">Susp</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
@@ -363,18 +394,21 @@ export default function KPICards({
                 <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 inline-block shrink-0"></span>
                 CAPS
               </td>
-              <td className="py-0.5 text-right font-mono text-[10px] pr-2 whitespace-nowrap">
+              <td className="py-0.5 text-right font-mono text-[10px] pr-1.5 whitespace-nowrap">
                 <span className="font-bold text-slate-800">{metrics.capsCount}</span>
-                <span className="font-semibold text-indigo-700 ml-1">({metrics.capsPct})</span>
+                <span className="font-semibold text-indigo-700 ml-0.5">({metrics.capsPct})</span>
               </td>
-              <td className="py-0.5 text-right font-mono font-bold text-amber-800 text-[10px] px-1.5">
-                {metrics.capsNoAte}
+              <td className="py-0.5 text-right font-mono text-[10px] px-1 whitespace-nowrap">
+                <span className="font-bold text-amber-800">{metrics.capsNoAte}</span>
+                <span className="font-semibold text-amber-700 ml-0.5">({metrics.capsNoAtePct})</span>
               </td>
-              <td className="py-0.5 text-right font-mono font-bold text-rose-800 text-[10px] px-1.5">
-                {metrics.capsAuse}
+              <td className="py-0.5 text-right font-mono text-[10px] px-1 whitespace-nowrap">
+                <span className="font-bold text-rose-800">{metrics.capsAuse}</span>
+                <span className="font-semibold text-rose-700 ml-0.5">({metrics.capsAusePct})</span>
               </td>
-              <td className="py-0.5 text-right font-mono font-bold text-slate-600 text-[10px] pl-1.5">
-                {metrics.capsSusp}
+              <td className="py-0.5 text-right font-mono text-[10px] pl-1 whitespace-nowrap">
+                <span className="font-bold text-slate-700">{metrics.capsSusp}</span>
+                <span className="font-semibold text-slate-500 ml-0.5">({metrics.capsSuspPct})</span>
               </td>
             </tr>
             <tr>
@@ -382,18 +416,21 @@ export default function KPICards({
                 <span className="w-1.5 h-1.5 rounded-full bg-blue-500 inline-block shrink-0"></span>
                 BOT
               </td>
-              <td className="py-0.5 text-right font-mono text-[10px] pr-2 whitespace-nowrap">
+              <td className="py-0.5 text-right font-mono text-[10px] pr-1.5 whitespace-nowrap">
                 <span className="font-bold text-slate-800">{metrics.botCount}</span>
-                <span className="font-semibold text-blue-700 ml-1">({metrics.botPct})</span>
+                <span className="font-semibold text-blue-700 ml-0.5">({metrics.botPct})</span>
               </td>
-              <td className="py-0.5 text-right font-mono font-bold text-amber-800 text-[10px] px-1.5">
-                {metrics.botNoAte}
+              <td className="py-0.5 text-right font-mono text-[10px] px-1 whitespace-nowrap">
+                <span className="font-bold text-amber-800">{metrics.botNoAte}</span>
+                <span className="font-semibold text-amber-700 ml-0.5">({metrics.botNoAtePct})</span>
               </td>
-              <td className="py-0.5 text-right font-mono font-bold text-rose-800 text-[10px] px-1.5">
-                {metrics.botAuse}
+              <td className="py-0.5 text-right font-mono text-[10px] px-1 whitespace-nowrap">
+                <span className="font-bold text-rose-800">{metrics.botAuse}</span>
+                <span className="font-semibold text-rose-700 ml-0.5">({metrics.botAusePct})</span>
               </td>
-              <td className="py-0.5 text-right font-mono font-bold text-slate-600 text-[10px] pl-1.5">
-                {metrics.botSusp}
+              <td className="py-0.5 text-right font-mono text-[10px] pl-1 whitespace-nowrap">
+                <span className="font-bold text-slate-700">{metrics.botSusp}</span>
+                <span className="font-semibold text-slate-500 ml-0.5">({metrics.botSuspPct})</span>
               </td>
             </tr>
             <tr>
@@ -401,18 +438,21 @@ export default function KPICards({
                 <span className="w-1.5 h-1.5 rounded-full bg-purple-500 inline-block shrink-0"></span>
                 CALL
               </td>
-              <td className="py-0.5 text-right font-mono text-[10px] pr-2 whitespace-nowrap">
+              <td className="py-0.5 text-right font-mono text-[10px] pr-1.5 whitespace-nowrap">
                 <span className="font-bold text-slate-800">{metrics.callCount}</span>
-                <span className="font-semibold text-purple-700 ml-1">({metrics.callPct})</span>
+                <span className="font-semibold text-purple-700 ml-0.5">({metrics.callPct})</span>
               </td>
-              <td className="py-0.5 text-right font-mono font-bold text-amber-800 text-[10px] px-1.5">
-                {metrics.callNoAte}
+              <td className="py-0.5 text-right font-mono text-[10px] px-1 whitespace-nowrap">
+                <span className="font-bold text-amber-800">{metrics.callNoAte}</span>
+                <span className="font-semibold text-amber-700 ml-0.5">({metrics.callNoAtePct})</span>
               </td>
-              <td className="py-0.5 text-right font-mono font-bold text-rose-800 text-[10px] px-1.5">
-                {metrics.callAuse}
+              <td className="py-0.5 text-right font-mono text-[10px] px-1 whitespace-nowrap">
+                <span className="font-bold text-rose-800">{metrics.callAuse}</span>
+                <span className="font-semibold text-rose-700 ml-0.5">({metrics.callAusePct})</span>
               </td>
-              <td className="py-0.5 text-right font-mono font-bold text-slate-600 text-[10px] pl-1.5">
-                {metrics.callSusp}
+              <td className="py-0.5 text-right font-mono text-[10px] pl-1 whitespace-nowrap">
+                <span className="font-bold text-slate-700">{metrics.callSusp}</span>
+                <span className="font-semibold text-slate-500 ml-0.5">({metrics.callSuspPct})</span>
               </td>
             </tr>
           </tbody>

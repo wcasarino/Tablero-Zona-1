@@ -528,6 +528,7 @@ export default function ProductividadTable({
       CargaH: p.cargaH || '',
       TurEsp: p.turEsp || '',
       Agenda: p.agenda,
+      Días: p.dias || 0,
       ATEDIA: p.prohab || '0.0',
       'Turnos Anot': p.anot || 0,
       'Turnos Ate': p.ate || 0,
@@ -548,7 +549,6 @@ export default function ProductividadTable({
       'CALL Susp': p.callSusp || 0,
       'Con Turno': p.conTurno || 0,
       'Sin Turno': p.sinTurno || 0,
-      Días: p.dias || 0,
     }));
   }, [productividad, isGuardia]);
 
@@ -797,6 +797,16 @@ export default function ProductividadTable({
                   </th>
                   <th
                     rowSpan={3}
+                    className="py-2 px-3 border-b border-slate-200 cursor-pointer hover:bg-slate-200 select-none group transition-colors text-right w-16 align-bottom"
+                    onClick={() => toggleSort('dias')}
+                  >
+                    <div className="flex items-center justify-end">
+                      Días
+                      {getSortIcon('dias')}
+                    </div>
+                  </th>
+                  <th
+                    rowSpan={3}
                     className="py-2 px-3 border-b border-slate-200 cursor-pointer hover:bg-slate-200 select-none group transition-colors text-right w-20 align-bottom"
                     onClick={() => toggleSort('prohab')}
                   >
@@ -805,10 +815,10 @@ export default function ProductividadTable({
                       {getSortIcon('prohab')}
                     </div>
                   </th>
-                  {/* GRUPO TURNOS EN LUGAR DE TOT */}
+                  {/* GRUPO TURNOS EN TONALIDAD MORADA */}
                   <th
                     colSpan={5}
-                    className="py-1 px-2 border-b border-l border-r border-indigo-200 bg-indigo-100/80 text-center text-[10px] font-bold text-indigo-900 tracking-wider"
+                    className="py-1 px-2 border-b border-l border-r border-purple-300 bg-purple-200/80 text-center text-[10px] font-bold text-purple-950 tracking-wider"
                   >
                     Turnos
                   </th>
@@ -839,21 +849,11 @@ export default function ProductividadTable({
                       {getSortIcon('sinTurno')}
                     </div>
                   </th>
-                  <th
-                    rowSpan={3}
-                    className="py-2 px-3 border-b border-slate-200 cursor-pointer hover:bg-slate-200 select-none group transition-colors text-right w-16 align-bottom"
-                    onClick={() => toggleSort('dias')}
-                  >
-                    <div className="flex items-center justify-end">
-                      Días
-                      {getSortIcon('dias')}
-                    </div>
-                  </th>
                 </tr>
                 <tr>
                   <th
                     rowSpan={2}
-                    className="py-1.5 px-2 border-b border-l border-slate-200 cursor-pointer hover:bg-indigo-100 bg-indigo-50/40 select-none group transition-colors text-right min-w-[56px] text-indigo-900 align-bottom text-[9px]"
+                    className="py-1.5 px-2 border-b border-l border-purple-200 cursor-pointer hover:bg-purple-200/70 bg-purple-100/60 select-none group transition-colors text-right min-w-[56px] text-purple-950 align-bottom text-[9px]"
                     onClick={() => toggleSort('anot')}
                   >
                     <div className="flex items-center justify-end">
@@ -863,7 +863,7 @@ export default function ProductividadTable({
                   </th>
                   <th
                     rowSpan={2}
-                    className="py-1.5 px-2.5 border-b border-l border-r border-indigo-300 cursor-pointer hover:bg-indigo-200 bg-indigo-200/70 select-none group transition-colors text-right min-w-[62px] font-extrabold text-indigo-950 align-bottom text-[10px]"
+                    className="py-1.5 px-2.5 border-b border-l border-r border-purple-400 cursor-pointer hover:bg-purple-300 bg-purple-300/85 select-none group transition-colors text-right min-w-[62px] font-extrabold text-purple-950 align-bottom text-[10px]"
                     onClick={() => toggleSort('ate')}
                   >
                     <div className="flex items-center justify-end">
@@ -873,7 +873,7 @@ export default function ProductividadTable({
                   </th>
                   <th
                     rowSpan={2}
-                    className="py-1.5 px-2 border-b border-slate-200 cursor-pointer hover:bg-amber-100 bg-amber-50/50 select-none group transition-colors text-right min-w-[56px] text-amber-900 align-bottom text-[9px]"
+                    className="py-1.5 px-2 border-b border-purple-200 cursor-pointer hover:bg-purple-200/60 bg-purple-100/50 select-none group transition-colors text-right min-w-[56px] text-amber-900 align-bottom text-[9px]"
                     onClick={() => toggleSort('noAte')}
                   >
                     <div className="flex items-center justify-end">
@@ -883,7 +883,7 @@ export default function ProductividadTable({
                   </th>
                   <th
                     rowSpan={2}
-                    className="py-1.5 px-2 border-b border-slate-200 cursor-pointer hover:bg-rose-100 bg-rose-50/50 select-none group transition-colors text-right min-w-[54px] text-rose-900 align-bottom text-[9px]"
+                    className="py-1.5 px-2 border-b border-purple-200 cursor-pointer hover:bg-purple-200/60 bg-purple-100/50 select-none group transition-colors text-right min-w-[54px] text-rose-900 align-bottom text-[9px]"
                     onClick={() => toggleSort('ause')}
                   >
                     <div className="flex items-center justify-end">
@@ -893,7 +893,7 @@ export default function ProductividadTable({
                   </th>
                   <th
                     rowSpan={2}
-                    className="py-1.5 px-2 border-b border-r border-slate-200 cursor-pointer hover:bg-slate-200 bg-slate-100/70 select-none group transition-colors text-right min-w-[54px] text-slate-700 align-bottom text-[9px]"
+                    className="py-1.5 px-2 border-b border-r border-purple-300 cursor-pointer hover:bg-purple-200/60 bg-purple-100/50 select-none group transition-colors text-right min-w-[54px] text-purple-950 align-bottom text-[9px]"
                     onClick={() => toggleSort('susp')}
                   >
                     <div className="flex items-center justify-end">
@@ -1075,6 +1075,9 @@ export default function ProductividadTable({
                         {p.agenda}
                       </span>
                     </td>
+                    <td className="py-1.5 px-3 text-slate-500 text-right font-mono">
+                      {p.dias}
+                    </td>
                   </>
                 )}
                 <td className="py-1.5 px-3 text-right font-mono">
@@ -1115,23 +1118,26 @@ export default function ProductividadTable({
                       <span className="font-bold">{p.triageObito}</span>
                       <span className="text-[10px] text-slate-600 font-semibold ml-1">({p.pctObito})</span>
                     </td>
+                    <td className="py-1.5 px-3 text-slate-500 text-right font-mono">
+                      {p.dias}
+                    </td>
                   </>
                 ) : (
                   <>
                     {/* Turnos: Anot, Ate (resaltada), NoAte, Ause, Susp */}
-                    <td className="py-1.5 px-2 border-l border-slate-200 text-indigo-800 font-semibold text-right font-mono bg-indigo-50/20 whitespace-nowrap">
+                    <td className="py-1.5 px-2 border-l border-purple-200 text-purple-900 font-semibold text-right font-mono bg-purple-50/40 whitespace-nowrap">
                       {p.anot}
                     </td>
-                    <td className="py-1.5 px-2.5 border-l border-r border-indigo-200 text-indigo-950 font-extrabold text-right font-mono bg-indigo-100/75 whitespace-nowrap">
+                    <td className="py-1.5 px-2.5 border-l border-r border-purple-300 text-purple-950 font-extrabold text-right font-mono bg-purple-200/70 whitespace-nowrap">
                       {p.ate}
                     </td>
-                    <td className="py-1.5 px-2 text-amber-800 font-medium text-right font-mono bg-amber-50/20 whitespace-nowrap">
+                    <td className="py-1.5 px-2 text-amber-800 font-medium text-right font-mono bg-purple-50/35 whitespace-nowrap">
                       {p.noAte}
                     </td>
-                    <td className="py-1.5 px-2 text-rose-800 font-medium text-right font-mono bg-rose-50/20 whitespace-nowrap">
+                    <td className="py-1.5 px-2 text-rose-800 font-medium text-right font-mono bg-purple-50/35 whitespace-nowrap">
                       {p.ause}
                     </td>
-                    <td className="py-1.5 px-2 border-r border-slate-200 text-slate-600 font-medium text-right font-mono bg-slate-50/30 whitespace-nowrap">
+                    <td className="py-1.5 px-2 border-r border-purple-200 text-slate-700 font-medium text-right font-mono bg-purple-50/35 whitespace-nowrap">
                       {p.susp}
                     </td>
                     {/* CAPS */}
@@ -1184,9 +1190,6 @@ export default function ProductividadTable({
                     </td>
                   </>
                 )}
-                <td className="py-1.5 px-3 text-slate-500 text-right font-mono">
-                  {p.dias}
-                </td>
               </tr>
             ))}
             {productividad.length === 0 && (
@@ -1206,6 +1209,7 @@ export default function ProductividadTable({
                     <td className="py-2 px-3 text-center">-</td>
                     <td className="py-2 px-3 text-center">-</td>
                     <td className="py-2 px-3 text-center">-</td>
+                    <td className="py-2 px-3 text-right font-mono text-slate-600">-</td>
                   </>
                 )}
                 <td className="py-2 px-3 text-right font-mono text-slate-600 font-bold" title="Promedio ATEDIA">
@@ -1244,23 +1248,24 @@ export default function ProductividadTable({
                       <span>{totals.triageObito}</span>
                       <span className="text-[10px] font-semibold ml-1">({totals.pctObito})</span>
                     </td>
+                    <td className="py-2 px-3 text-right font-mono text-slate-600">-</td>
                   </>
                 ) : (
                   <>
                     {/* Turnos totals */}
-                    <td className="py-2 px-2 border-l border-slate-200 text-right font-mono text-indigo-900 font-bold bg-indigo-100/40 whitespace-nowrap">
+                    <td className="py-2 px-2 border-l border-purple-200 text-right font-mono text-purple-950 font-bold bg-purple-100/50 whitespace-nowrap">
                       {totals.anot}
                     </td>
-                    <td className="py-2 px-2.5 border-l border-r border-indigo-300 text-right font-mono text-indigo-950 font-extrabold bg-indigo-200/80 whitespace-nowrap">
+                    <td className="py-2 px-2.5 border-l border-r border-purple-400 text-right font-mono text-purple-950 font-extrabold bg-purple-300/70 whitespace-nowrap">
                       {totals.ate}
                     </td>
-                    <td className="py-2 px-2 text-right font-mono text-amber-900 font-bold bg-amber-100/40 whitespace-nowrap">
+                    <td className="py-2 px-2 text-right font-mono text-amber-900 font-bold bg-purple-100/40 whitespace-nowrap">
                       {totals.noAte}
                     </td>
-                    <td className="py-2 px-2 text-right font-mono text-rose-900 font-bold bg-rose-100/40 whitespace-nowrap">
+                    <td className="py-2 px-2 text-right font-mono text-rose-900 font-bold bg-purple-100/40 whitespace-nowrap">
                       {totals.ause}
                     </td>
-                    <td className="py-2 px-2 border-r border-slate-200 text-right font-mono text-slate-700 font-bold bg-slate-200/40 whitespace-nowrap">
+                    <td className="py-2 px-2 border-r border-purple-200 text-right font-mono text-slate-800 font-bold bg-purple-100/40 whitespace-nowrap">
                       {totals.susp}
                     </td>
                     {/* CAPS totals */}
@@ -1313,7 +1318,6 @@ export default function ProductividadTable({
                     </td>
                   </>
                 )}
-                <td className="py-2 px-3 text-right font-mono text-slate-600">-</td>
               </tr>
             </tfoot>
           )}

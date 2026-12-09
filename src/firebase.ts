@@ -1,4 +1,8 @@
 import { Turno, Profesional, Guardia, Agenda, FechaAgenda } from './types';
+import sheetLinkRaw from '../link.txt?raw';
+
+const DEFAULT_SHEET_URL = 'https://docs.google.com/spreadsheets/d/17umWewlC-uF4t6zz5q7IGTdajfoLFahZc5e7WEoquSA/edit?usp=sharing';
+const XLSX_CONTENT_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 export enum OperationType {
   CREATE = 'create',
@@ -29,11 +33,11 @@ function handleApiError(error: unknown, operationType: OperationType, path: stri
 export async function testConnection(): Promise<boolean> {
   try {
     const res = await fetch('/api/test-connection');
-    if (!res.ok) return false;
+    const contentType = res.headers.get('content-type') || '';
+    if (!res.ok || !contentType.includes('application/json')) return false;
     const data = await res.json();
     return Boolean(data.connected);
-  } catch (error) {
-    console.error("Connection test failed:", error);
+  } catch {
     return false;
   }
 }
@@ -42,10 +46,13 @@ export async function testConnection(): Promise<boolean> {
 export async function getSheetsConfig(): Promise<{ sheetUrl: string }> {
   try {
     const res = await fetch('/api/sheets/config');
-    if (!res.ok) return { sheetUrl: '' };
+    const contentType = res.headers.get('content-type') || '';
+    if (!res.ok || !contentType.includes('application/json')) {
+      return { sheetUrl: sheetLinkRaw?.trim() || DEFAULT_SHEET_URL };
+    }
     return await res.json();
   } catch {
-    return { sheetUrl: '' };
+    return { sheetUrl: sheetLinkRaw?.trim() || DEFAULT_SHEET_URL };
   }
 }
 
@@ -64,18 +71,83 @@ export async function saveSheetsConfig(sheetUrl: string): Promise<void> {
   }
 }
 
-// Fetch Google Sheet binary XLSX through backend proxy
+function extractSheetId(rawUrl: string): string | null {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return null;
+  const match = trimmed.match(/^https:\/\/docs\.google\.com\/spreadsheets\/d\/([\w-]+)(?=[/?#]|$)/);
+  if (match?.[1]) return match[1];
+  if (!trimmed.includes('/') && trimmed.length >= 15) return trimmed;
+  return null;
+}
+
+async function fetchGoogleSheetDirect(): Promise<ArrayBuffer> {
+  const rawLink = sheetLinkRaw?.trim() || DEFAULT_SHEET_URL;
+  const sheetId = extractSheetId(rawLink) || extractSheetId(DEFAULT_SHEET_URL);
+  if (!sheetId) {
+    throw new Error('No se encontró un enlace válido de Google Sheets para sincronizar.');
+  }
+
+  const exportUrl = `https://docs.google.com/spreadsheets/d/${sheetId}/export?format=xlsx`;
+  const response = await fetch(exportUrl);
+  const contentType = response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase();
+
+  if (!response.ok || contentType !== XLSX_CONTENT_TYPE) {
+    if (response.status === 404) {
+      throw new Error('Google Sheets no encuentra la planilla configurada. Verifique que siga existiendo y que el enlace sea correcto.');
+    }
+    if ([401, 403].includes(response.status) || (response.ok && contentType === 'text/html')) {
+      throw new Error('Google Sheets no permite descargar la planilla con el enlace configurado. Revise sus permisos de lectura y descarga.');
+    }
+    if (response.status === 429) {
+      throw new Error('Google Sheets recibió demasiadas solicitudes. Intente actualizar nuevamente en unos minutos.');
+    }
+    throw new Error(`No se pudo descargar la planilla de Google Sheets (HTTP ${response.status}).`);
+  }
+
+  return response.arrayBuffer();
+}
+
+// Fetch Google Sheet binary XLSX through backend proxy, falling back to direct browser CORS download on static hosts (e.g. Cloudflare Workers)
 export async function fetchGoogleSheetBuffer(): Promise<ArrayBuffer> {
-  const res = await fetch('/api/sheets/fetch', { method: 'POST' });
-  if (!res.ok) {
-    const details = await res.json().catch(() => null);
-    if (typeof details?.error === 'string') throw new Error(details.error);
-    throw new Error(`El servicio de sincronización no respondió correctamente (HTTP ${res.status}).`);
+  let shouldFallbackToDirect = false;
+
+  try {
+    const res = await fetch('/api/sheets/fetch', { method: 'POST' });
+    const contentType = res.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase();
+
+    if (res.ok && contentType === XLSX_CONTENT_TYPE) {
+      return res.arrayBuffer();
+    }
+
+    if (contentType === 'application/json') {
+      const details = await res.json().catch(() => null);
+      if (typeof details?.error === 'string') {
+        throw new Error(details.error);
+      }
+    }
+
+    // Static asset hosts (Cloudflare Workers, GitHub Pages, etc.) return 404, 405, or SPA index.html for POST /api/sheets/fetch
+    if (res.status === 404 || res.status === 405 || contentType === 'text/html') {
+      shouldFallbackToDirect = true;
+    } else {
+      throw new Error(`El servicio de sincronización no respondió correctamente (HTTP ${res.status}).`);
+    }
+  } catch (error) {
+    if (
+      error instanceof TypeError ||
+      (error instanceof Error && /failed to fetch|networkerror|load failed/i.test(error.message))
+    ) {
+      shouldFallbackToDirect = true;
+    } else {
+      throw error;
+    }
   }
-  if (res.headers.get('content-type')?.split(';')[0] !== 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet') {
-    throw new Error('El servicio de sincronización no devolvió un archivo Excel.');
+
+  if (shouldFallbackToDirect) {
+    return fetchGoogleSheetDirect();
   }
-  return res.arrayBuffer();
+
+  throw new Error('No se pudo obtener la planilla desde el servicio de sincronización.');
 }
 
 // Fetch all turnos

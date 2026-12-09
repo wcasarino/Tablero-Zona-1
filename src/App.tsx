@@ -17,6 +17,7 @@ import * as XLSX from 'xlsx';
 import { toPng } from 'html-to-image';
 import { jsPDF } from 'jspdf';
 import { getDiaSemanaName } from './lib/utils';
+import { getLocalItem, setLocalItem } from './lib/localStore';
 import {
   fetchTurnos,
   replaceTurnos,
@@ -174,16 +175,16 @@ export default function App() {
         if (activeTab === 'AMBULATORIO') {
           const updatedData = turnos.filter(t => !idsToClean.includes(t.id));
           setTurnos(updatedData);
-          localStorage.setItem('remixed_turnos', JSON.stringify(updatedData));
+          await setLocalItem('remixed_turnos', updatedData);
           
           if (cleanupScope === 'all') {
             setProfesionales([]);
-            localStorage.setItem('remixed_profesionales', JSON.stringify([]));
+            await setLocalItem('remixed_profesionales', []);
           }
         } else if (activeTab === 'GUARDIA') {
           const updatedData = guardias.filter(g => !idsToClean.includes(g.id));
           setGuardias(updatedData);
-          localStorage.setItem('remixed_guardias', JSON.stringify(updatedData));
+          await setLocalItem('remixed_guardias', updatedData);
         }
         
         setFilters({ dpto: [], caps: [], especialidad: [], profesional: [], tipo: [], anotador: [], urgencia: [], egreso: [], triage: [], estado: [], diaSemana: [], canal: [], agenda: [], dateFrom: null, dateTo: null, conCargaHoraria: false });
@@ -238,40 +239,52 @@ export default function App() {
           }
         } else {
           setIsLocalMode(true);
-          const storedTurnos = localStorage.getItem('remixed_turnos');
-          const storedProfs = localStorage.getItem('remixed_profesionales');
-          const storedGuardias = localStorage.getItem('remixed_guardias');
-          const storedAgendas = localStorage.getItem('remixed_agendas');
-          const storedFechaAgenda = localStorage.getItem('remixed_fecha_agenda');
-          
-          if (storedTurnos) setTurnos(JSON.parse(storedTurnos));
-          else { localStorage.setItem('remixed_turnos', JSON.stringify(initialData)); setTurnos(initialData); }
-          
-          if (storedProfs) setProfesionales(JSON.parse(storedProfs));
-          else { localStorage.setItem('remixed_profesionales', JSON.stringify([])); setProfesionales([]); }
+          const [storedTurnos, storedProfs, storedGuardias, storedAgendas, storedFechaAgenda] = await Promise.all([
+            getLocalItem<Turno[]>('remixed_turnos'),
+            getLocalItem<Profesional[]>('remixed_profesionales'),
+            getLocalItem<Guardia[]>('remixed_guardias'),
+            getLocalItem<Agenda[]>('remixed_agendas'),
+            getLocalItem<FechaAgenda>('remixed_fecha_agenda'),
+          ]);
 
-          if (storedGuardias) setGuardias(JSON.parse(storedGuardias));
-          else { localStorage.setItem('remixed_guardias', JSON.stringify([])); setGuardias([]); }
+          if (storedTurnos && storedTurnos.length > 0) {
+            setTurnos(storedTurnos);
+          } else {
+            setTurnos(initialData);
+            await setLocalItem('remixed_turnos', initialData);
+          }
 
-          if (storedAgendas) setAgendas(JSON.parse(storedAgendas));
-          else { localStorage.setItem('remixed_agendas', JSON.stringify([])); setAgendas([]); }
+          if (storedProfs) setProfesionales(storedProfs);
+          else { await setLocalItem('remixed_profesionales', []); setProfesionales([]); }
 
-          if (storedFechaAgenda) setFechaAgenda(JSON.parse(storedFechaAgenda));
+          if (storedGuardias) setGuardias(storedGuardias);
+          else { await setLocalItem('remixed_guardias', []); setGuardias([]); }
+
+          if (storedAgendas) setAgendas(storedAgendas);
+          else { await setLocalItem('remixed_agendas', []); setAgendas([]); }
+
+          if (storedFechaAgenda) setFechaAgenda(storedFechaAgenda);
+
+          if (!storedTurnos || storedTurnos.length === 0) {
+            syncFromGoogleSheets(true);
+          }
         }
       } catch (err) {
         console.error("Error al cargar datos. Usando fallback local:", err);
         setIsLocalMode(true);
-        const storedTurnos = localStorage.getItem('remixed_turnos');
-        const storedProfs = localStorage.getItem('remixed_profesionales');
-        const storedGuardias = localStorage.getItem('remixed_guardias');
-        const storedAgendas = localStorage.getItem('remixed_agendas');
-        const storedFechaAgenda = localStorage.getItem('remixed_fecha_agenda');
+        const [storedTurnos, storedProfs, storedGuardias, storedAgendas, storedFechaAgenda] = await Promise.all([
+          getLocalItem<Turno[]>('remixed_turnos'),
+          getLocalItem<Profesional[]>('remixed_profesionales'),
+          getLocalItem<Guardia[]>('remixed_guardias'),
+          getLocalItem<Agenda[]>('remixed_agendas'),
+          getLocalItem<FechaAgenda>('remixed_fecha_agenda'),
+        ]);
 
-        setTurnos(storedTurnos ? JSON.parse(storedTurnos) : initialData);
-        setProfesionales(storedProfs ? JSON.parse(storedProfs) : []);
-        setGuardias(storedGuardias ? JSON.parse(storedGuardias) : []);
-        setAgendas(storedAgendas ? JSON.parse(storedAgendas) : []);
-        if (storedFechaAgenda) setFechaAgenda(JSON.parse(storedFechaAgenda));
+        setTurnos(storedTurnos && storedTurnos.length > 0 ? storedTurnos : initialData);
+        setProfesionales(storedProfs || []);
+        setGuardias(storedGuardias || []);
+        setAgendas(storedAgendas || []);
+        if (storedFechaAgenda) setFechaAgenda(storedFechaAgenda);
       } finally {
         setIsLoading(false);
       }
@@ -799,7 +812,7 @@ export default function App() {
     };
   };
 
-  const syncFromGoogleSheets = async () => {
+  const syncFromGoogleSheets = async (forceLocalMode = false) => {
     setIsSyncingSheets(true);
     setIsSavingData(true);
 
@@ -829,66 +842,46 @@ export default function App() {
         return;
       }
 
-      const safeSaveLocal = (key: string, val: unknown) => {
+      const useLocalMode = forceLocalMode === true || isLocalMode;
+
+      if (!useLocalMode) {
         try {
-          localStorage.setItem(key, JSON.stringify(val));
-        } catch (storageErr) {
-          console.warn(`No se pudo guardar ${key} en localStorage:`, storageErr);
-        }
-      };
+          const savePromises = [];
+          if (hasTurnosToSave) savePromises.push(replaceTurnos(pTurnos));
+          if (hasGuardiasToSave) savePromises.push(replaceGuardias(pGuardias));
+          if (hasProfsToSave) savePromises.push(replaceProfesionales(pProfs));
+          if (hasAgendasToSave) savePromises.push(replaceAgendas(pAgendas));
+          if (hasFechaAgendaToSave && pFechaAgenda) savePromises.push(replaceFechaAgenda(pFechaAgenda));
 
-      if (isLocalMode) {
-        if (hasTurnosToSave) {
-          setTurnos(pTurnos);
-          safeSaveLocal('remixed_turnos', pTurnos);
-        }
-        if (hasGuardiasToSave) {
-          setGuardias(pGuardias);
-          safeSaveLocal('remixed_guardias', pGuardias);
-        }
-        if (hasProfsToSave) {
-          setProfesionales(pProfs);
-          safeSaveLocal('remixed_profesionales', pProfs);
-        }
-        if (hasAgendasToSave) {
-          setAgendas(pAgendas);
-          safeSaveLocal('remixed_agendas', pAgendas);
-        }
-        if (hasFechaAgendaToSave && pFechaAgenda) {
-          setFechaAgenda(pFechaAgenda);
-          safeSaveLocal('remixed_fecha_agenda', pFechaAgenda);
-        }
-      } else {
-        const savePromises = [];
-        if (hasTurnosToSave) savePromises.push(replaceTurnos(pTurnos));
-        if (hasGuardiasToSave) savePromises.push(replaceGuardias(pGuardias));
-        if (hasProfsToSave) savePromises.push(replaceProfesionales(pProfs));
-        if (hasAgendasToSave) savePromises.push(replaceAgendas(pAgendas));
-        if (hasFechaAgendaToSave && pFechaAgenda) savePromises.push(replaceFechaAgenda(pFechaAgenda));
-
-        await Promise.all(savePromises);
-
-        if (hasTurnosToSave) {
-          setTurnos(pTurnos);
-          safeSaveLocal('remixed_turnos', pTurnos);
-        }
-        if (hasGuardiasToSave) {
-          setGuardias(pGuardias);
-          safeSaveLocal('remixed_guardias', pGuardias);
-        }
-        if (hasProfsToSave) {
-          setProfesionales(pProfs);
-          safeSaveLocal('remixed_profesionales', pProfs);
-        }
-        if (hasAgendasToSave) {
-          setAgendas(pAgendas);
-          safeSaveLocal('remixed_agendas', pAgendas);
-        }
-        if (hasFechaAgendaToSave && pFechaAgenda) {
-          setFechaAgenda(pFechaAgenda);
-          safeSaveLocal('remixed_fecha_agenda', pFechaAgenda);
+          await Promise.all(savePromises);
+        } catch (backendErr) {
+          console.warn('No se pudo persistir en el backend, guardando localmente:', backendErr);
+          setIsLocalMode(true);
         }
       }
+
+      const localSaves: Promise<void>[] = [];
+      if (hasTurnosToSave) {
+        setTurnos(pTurnos);
+        localSaves.push(setLocalItem('remixed_turnos', pTurnos));
+      }
+      if (hasGuardiasToSave) {
+        setGuardias(pGuardias);
+        localSaves.push(setLocalItem('remixed_guardias', pGuardias));
+      }
+      if (hasProfsToSave) {
+        setProfesionales(pProfs);
+        localSaves.push(setLocalItem('remixed_profesionales', pProfs));
+      }
+      if (hasAgendasToSave) {
+        setAgendas(pAgendas);
+        localSaves.push(setLocalItem('remixed_agendas', pAgendas));
+      }
+      if (hasFechaAgendaToSave && pFechaAgenda) {
+        setFechaAgenda(pFechaAgenda);
+        localSaves.push(setLocalItem('remixed_fecha_agenda', pFechaAgenda));
+      }
+      await Promise.all(localSaves);
 
       const totalCount = pTurnos.length + pGuardias.length + pProfs.length + pAgendas.length + (pFechaAgenda ? 1 : 0);
       setSuccessRecordsCount(totalCount);

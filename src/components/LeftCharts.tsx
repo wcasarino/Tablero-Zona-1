@@ -340,6 +340,58 @@ export default function LeftCharts({
 
   const ambPorCAPS = useMemo(() => countByProperty(data, 'caps').slice(0, 10), [data]);
 
+  const ambDiasAnotados = useMemo(() => {
+    if (!data || data.length === 0) return [];
+
+    let enElDia = 0, diaAnterior = 0, enLaSemana = 0, resto = 0;
+    let hasNewAnticipacion = false;
+    data.forEach(d => {
+      if (d.enElDia !== undefined || d.diaAnterior !== undefined || d.enLaSemana !== undefined || d.resto !== undefined) {
+        hasNewAnticipacion = true;
+        enElDia += Number(d.enElDia) || 0;
+        diaAnterior += Number(d.diaAnterior) || 0;
+        enLaSemana += Number(d.enLaSemana) || 0;
+        resto += Number(d.resto) || 0;
+      }
+    });
+
+    if (hasNewAnticipacion) {
+      return [
+        { name: 'En el Día', fullLabel: 'En el Día (0 días)', dias: 0, count: enElDia },
+        { name: 'Día Anterior', fullLabel: 'El día anterior (1 día)', dias: 1, count: diaAnterior },
+        { name: 'En la Semana', fullLabel: 'En la Semana (2-7 días)', dias: 2, count: enLaSemana },
+        { name: 'Resto (>7 d)', fullLabel: 'Resto (> 7 días)', dias: 3, count: resto },
+      ];
+    }
+
+    const isConTurno = (tipo?: string) => {
+      const t = String(tipo || '').trim().toLowerCase();
+      if (t === 'con turno' || t === 'con_turno' || t === 'con-turno') return true;
+      if (t === 'sin turno' || t === 'sin_turno' || t === 'sin-turno') return false;
+      if (t === 'programado' || t === 'sobreturno' || t === 'sobre turno') return true;
+      if (t === 'atención inmediata' || t === 'atencion inmediata' || t === 'inmediata' || t === 'espontánea' || t === 'espontanea') return false;
+      return t.includes('con turno') || (!t.includes('sin turno') && (t.includes('program') || t.includes('sobre')));
+    };
+
+    const conTurnoRecords = data.filter(d => isConTurno(d.tipo));
+    const countsMap = new Map<number, number>();
+
+    conTurnoRecords.forEach(d => {
+      const rawDias = Number(d.dias);
+      const diasVal = !isNaN(rawDias) ? rawDias : 0;
+      countsMap.set(diasVal, (countsMap.get(diasVal) || 0) + (Number(d.atenciones) || 1));
+    });
+
+    const sortedDays = Array.from(countsMap.keys()).sort((a, b) => a - b);
+
+    return sortedDays.map(dias => ({
+      name: `${dias}`,
+      fullLabel: `${dias} ${dias === 1 ? 'día' : 'días'}`,
+      dias,
+      count: countsMap.get(dias) || 0
+    }));
+  }, [data]);
+
   // --- GUARDIA CHARTS ---
   const guardiaEdades = useMemo(() => groupAges(data), [data]);
   const guardiaDiasSemana = ambDiasSemana; // Same logic as ambulatoy
@@ -557,6 +609,28 @@ export default function LeftCharts({
           </PrintOptimizedContainer>
         </ChartCard>
       </div>
+
+      {/* Dias de anotados (debajo de Por Sexo) */}
+      <ChartCard title="Dias de anotados" isPrinting={isPrinting}>
+        <PrintOptimizedContainer height={150} isPrinting={isPrinting} width={370}>
+          <BarChart data={ambDiasAnotados} margin={{ top: 15, right: 10, left: -25, bottom: -5 }}>
+            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
+            <XAxis dataKey="name" tick={{ fontSize: 10 }} />
+            <YAxis tick={{ fontSize: 10 }} domain={[0, (dataMax: number) => Math.ceil(dataMax * 1.15)]} />
+            <RechartsTooltip
+              cursor={{ fill: '#f1f5f9' }}
+              formatter={(value: any) => [`${value} turnos`, 'Cantidad']}
+              labelFormatter={(label: any) =>
+                isNaN(Number(label)) ? String(label) : `${label} ${Number(label) === 1 ? 'día' : 'días'}`
+              }
+              contentStyle={{ borderRadius: '4px', border: 'none', padding: '4px', fontSize: '10px' }}
+            />
+            <Bar dataKey="count" fill="#10b981" radius={[3, 3, 0, 0]} name="Turnos Con Turno">
+              <LabelList dataKey="count" position="top" fill="#334155" fontSize={10} fontWeight="bold" />
+            </Bar>
+          </BarChart>
+        </PrintOptimizedContainer>
+      </ChartCard>
 
       {/* Top 5: Origen del Paciente (Dpto) (si existe en los datos) */}
       {ambTopPacDpto.length > 0 && (

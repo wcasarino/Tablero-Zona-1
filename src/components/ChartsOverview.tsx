@@ -174,6 +174,17 @@ export default function ChartsOverview({
   const [includeWeekendEstados, setIncludeWeekendEstados] = React.useState<boolean>(true);
   const [selectedEstadosDay, setSelectedEstadosDay] = React.useState<string | null>(null);
   const [selectedAtencionesDay, setSelectedAtencionesDay] = React.useState<string | null>(null);
+  const [selectedCanales, setSelectedCanales] = React.useState<Array<'CAPS' | 'BOT' | 'CALL'>>([
+    'CAPS',
+    'BOT',
+    'CALL',
+  ]);
+
+  const toggleCanal = (canal: 'CAPS' | 'BOT' | 'CALL') => {
+    setSelectedCanales((prev) =>
+      prev.includes(canal) ? prev.filter((c) => c !== canal) : [...prev, canal]
+    );
+  };
 
   React.useEffect(() => {
     setSelectedEstadosDay(null);
@@ -486,6 +497,58 @@ export default function ChartsOverview({
     ];
   }, [data, activeTab, selectedEstadosDay]);
 
+  const turnosResumenCanalEstados = useMemo(() => {
+    if (activeTab === 'GUARDIA' || !data) return [];
+    const sourceRows = selectedEstadosDay
+      ? data.filter((d) => d.fecha && d.fecha.split('T')[0] === selectedEstadosDay)
+      : data;
+
+    const hasCaps = selectedCanales.includes('CAPS');
+    const hasBot = selectedCanales.includes('BOT');
+    const hasCall = selectedCanales.includes('CALL');
+    const allSelected = hasCaps && hasBot && hasCall;
+
+    let ate = 0;
+    let noAte = 0;
+    let ause = 0;
+    let susp = 0;
+
+    sourceRows.forEach((d) => {
+      if (allSelected) {
+        ate += d.atenciones !== undefined ? (Number(d.atenciones) || 0) : 1;
+        noAte += Number(d.noAtendido) || 0;
+        ause += Number(d.ausente) || 0;
+        susp += Number(d.suspendido) || 0;
+      } else {
+        if (hasCaps) {
+          ate += Number(d.canalCaps) || 0;
+          noAte += Number(d.capsNoAtendido) || 0;
+          ause += Number(d.capsAusente) || 0;
+          susp += Number(d.capsSuspendido) || 0;
+        }
+        if (hasBot) {
+          ate += Number(d.canalBot) || 0;
+          noAte += Number(d.botNoAtendido) || 0;
+          ause += Number(d.botAusente) || 0;
+          susp += Number(d.botSuspendido) || 0;
+        }
+        if (hasCall) {
+          ate += Number(d.canalCall) || 0;
+          noAte += Number(d.callNoAtendido) || 0;
+          ause += Number(d.callAusente) || 0;
+          susp += Number(d.callSuspendido) || 0;
+        }
+      }
+    });
+
+    return [
+      { name: 'ATE', count: ate, fill: '#10b981' },
+      { name: 'NOATE', count: noAte, fill: '#f59e0b' },
+      { name: 'AUSE', count: ause, fill: '#ef4444' },
+      { name: 'SUSP', count: susp, fill: '#64748b' },
+    ];
+  }, [data, activeTab, selectedEstadosDay, selectedCanales]);
+
   const groupLabel = useMemo(() => {
     if (aggregatedData.grouping === "week") return "Semana";
     if (aggregatedData.grouping === "month") return "Mes";
@@ -501,58 +564,6 @@ export default function ChartsOverview({
   const turnosPorCAPS = useMemo(() => {
     if (activeTab !== 'AMBULATORIO' || !data) return [];
     return countByProperty(data, 'caps').slice(0, 5);
-  }, [data, activeTab]);
-
-  const turnosPorDiasConTurno = useMemo(() => {
-    if (activeTab !== 'AMBULATORIO' || !data || data.length === 0) return [];
-
-    let enElDia = 0, diaAnterior = 0, enLaSemana = 0, resto = 0;
-    let hasNewAnticipacion = false;
-    data.forEach(d => {
-      if (d.enElDia !== undefined || d.diaAnterior !== undefined || d.enLaSemana !== undefined || d.resto !== undefined) {
-        hasNewAnticipacion = true;
-        enElDia += Number(d.enElDia) || 0;
-        diaAnterior += Number(d.diaAnterior) || 0;
-        enLaSemana += Number(d.enLaSemana) || 0;
-        resto += Number(d.resto) || 0;
-      }
-    });
-
-    if (hasNewAnticipacion) {
-      return [
-        { name: 'En el Día', fullLabel: 'En el Día (0 días)', dias: 0, count: enElDia },
-        { name: 'Día Anterior', fullLabel: 'El día anterior (1 día)', dias: 1, count: diaAnterior },
-        { name: 'En la Semana', fullLabel: 'En la Semana (2-7 días)', dias: 2, count: enLaSemana },
-        { name: 'Resto (>7 d)', fullLabel: 'Resto (> 7 días)', dias: 3, count: resto },
-      ];
-    }
-
-    const isConTurno = (tipo?: string) => {
-      const t = String(tipo || '').trim().toLowerCase();
-      if (t === 'con turno' || t === 'con_turno' || t === 'con-turno') return true;
-      if (t === 'sin turno' || t === 'sin_turno' || t === 'sin-turno') return false;
-      if (t === 'programado' || t === 'sobreturno' || t === 'sobre turno') return true;
-      if (t === 'atención inmediata' || t === 'atencion inmediata' || t === 'inmediata' || t === 'espontánea' || t === 'espontanea') return false;
-      return t.includes('con turno') || (!t.includes('sin turno') && (t.includes('program') || t.includes('sobre')));
-    };
-
-    const conTurnoRecords = data.filter(d => isConTurno(d.tipo));
-    const countsMap = new Map<number, number>();
-
-    conTurnoRecords.forEach(d => {
-      const rawDias = Number(d.dias);
-      const diasVal = !isNaN(rawDias) ? rawDias : 0;
-      countsMap.set(diasVal, (countsMap.get(diasVal) || 0) + (Number(d.atenciones) || 1));
-    });
-
-    const sortedDays = Array.from(countsMap.keys()).sort((a, b) => a - b);
-
-    return sortedDays.map(dias => ({
-      name: `${dias}`,
-      fullLabel: `${dias} ${dias === 1 ? 'día' : 'días'}`,
-      dias,
-      count: countsMap.get(dias) || 0
-    }));
   }, [data, activeTab]);
 
   const { turnosProfSemana, top5ProfsList } = useMemo(() => {
@@ -1256,8 +1267,63 @@ export default function ChartsOverview({
           </ChartCard>
 
           <ChartCard
-            title="Dias de anotados"
+            title="Turnos: ATE / NOATE / AUSE / SUSP por CANAL"
+            headerExtra={
+              !isPrinting ? (
+                <div className="flex items-center gap-1 flex-wrap">
+                  <span className="text-[10px] font-bold uppercase text-slate-500 mr-0.5">
+                    Canal:
+                  </span>
+                  {(['CAPS', 'BOT', 'CALL'] as const).map((canal) => {
+                    const checked = selectedCanales.includes(canal);
+                    return (
+                      <label
+                        key={canal}
+                        className={cn(
+                          "inline-flex items-center gap-1 cursor-pointer select-none text-[10px] font-semibold border rounded px-1.5 py-0.5 transition-colors",
+                          checked
+                            ? "bg-indigo-50 border-indigo-300 text-indigo-700"
+                            : "bg-slate-50 border-slate-200 text-slate-500 hover:text-slate-800"
+                        )}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleCanal(canal)}
+                          className="w-3 h-3 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                        />
+                        <span>{canal}</span>
+                      </label>
+                    );
+                  })}
+                  {selectedEstadosDay && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedEstadosDay(null);
+                        setSelectedAtencionesDay(null);
+                      }}
+                      className="inline-flex items-center gap-1 text-[10px] font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200 rounded px-1.5 py-0.5 hover:bg-indigo-100 transition-colors cursor-pointer"
+                      title="Quitar filtro de día"
+                    >
+                      <span>
+                        {(() => {
+                          const p = selectedEstadosDay.split('-');
+                          return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : selectedEstadosDay;
+                        })()}
+                      </span>
+                      <span className="font-bold">×</span>
+                    </button>
+                  )}
+                </div>
+              ) : undefined
+            }
             isPrinting={isPrinting}
+            excelData={turnosResumenCanalEstados.map((d) => ({
+              Estado: d.name,
+              Canal: selectedCanales.join(', ') || 'Ninguno',
+              Cantidad: d.count,
+            }))}
           >
             <PrintOptimizedContainer
               height={180}
@@ -1265,8 +1331,8 @@ export default function ChartsOverview({
               width={360}
             >
               <BarChart
-                data={turnosPorDiasConTurno}
-                margin={{ top: 18, right: 15, left: -25, bottom: 0 }}
+                data={turnosResumenCanalEstados}
+                margin={{ top: 18, right: 10, left: -20, bottom: 0 }}
               >
                 <CartesianGrid
                   strokeDasharray="3 3"
@@ -1275,13 +1341,16 @@ export default function ChartsOverview({
                 />
                 <XAxis
                   dataKey="name"
-                  tick={{ fontSize: 11 }}
+                  tick={{ fontSize: 10 }}
+                  interval={0}
                 />
-                <YAxis tick={{ fontSize: 11 }} domain={[0, (dataMax: number) => Math.ceil(dataMax * 1.15)]} />
+                <YAxis
+                  tick={{ fontSize: 11 }}
+                  domain={[0, (dataMax: number) => Math.ceil(dataMax * 1.15)]}
+                />
                 <RechartsTooltip
                   cursor={{ fill: "#f1f5f9" }}
                   formatter={(value: any) => [`${value} turnos`, 'Cantidad']}
-                  labelFormatter={(label: any) => `${label} ${Number(label) === 1 ? 'día' : 'días'}`}
                   contentStyle={{
                     borderRadius: "8px",
                     border: "none",
@@ -1290,11 +1359,19 @@ export default function ChartsOverview({
                 />
                 <Bar
                   dataKey="count"
-                  fill="#10b981"
                   radius={[4, 4, 0, 0]}
-                  name="Turnos Con Turno"
+                  name="Turnos"
                 >
-                  <LabelList dataKey="count" position="top" fill="#334155" fontSize={10} fontWeight="bold" />
+                  {turnosResumenCanalEstados.map((entry) => (
+                    <Cell key={entry.name} fill={entry.fill} />
+                  ))}
+                  <LabelList
+                    dataKey="count"
+                    position="top"
+                    fill="#334155"
+                    fontSize={10}
+                    fontWeight="bold"
+                  />
                 </Bar>
               </BarChart>
             </PrintOptimizedContainer>

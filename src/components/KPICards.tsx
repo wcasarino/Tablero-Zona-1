@@ -110,44 +110,59 @@ export default function KPICards({
     const conTurnoPct = fmtIntPct(conTurnoCountRaw, totalAtenciones);
     const sinTurnoPct = fmtIntPct(sinTurnoCountRaw, totalAtenciones);
 
-    // Canales BOT y CALL
-    const botCountRaw = data.reduce((acc, d) => {
+    // KPI PROGRAMADOS en Días ATENDIDOS: sumar solo filas donde columna G Atenciones > 0
+    const rowsConAtenciones = data.filter(
+      (d) => (d.atenciones !== undefined ? (Number(d.atenciones) || 0) : 1) > 0
+    );
+
+    const conTurnoProgramadosRaw = rowsConAtenciones.reduce((acc, d) => {
+      if (typeof d.conTurno === 'number') return acc + (Number(d.conTurno) || 0);
+      const t = String(d.tipo || '').trim().toLowerCase();
+      if (t === 'con turno' || t === 'con_turno' || t === 'con-turno') return acc + 1;
+      if (t === 'sin turno' || t === 'sin_turno' || t === 'sin-turno') return acc;
+      if (t === 'programado' || t === 'sobreturno' || t === 'sobre turno') return acc + 1;
+      if (t === 'atención inmediata' || t === 'atencion inmediata' || t === 'inmediata' || t === 'espontánea' || t === 'espontanea') return acc;
+      return acc + (t.includes('con turno') || (!t.includes('sin turno') && (t.includes('program') || t.includes('sobre'))) ? 1 : 0);
+    }, 0);
+
+    // Canales BOT y CALL (Atenciones > 0)
+    const botCountRaw = rowsConAtenciones.reduce((acc, d) => {
       if (d.canalBot !== undefined) return acc + (Number(d.canalBot) || 0);
       if (String(d.anotador || '').toUpperCase().includes('BOT')) return acc + (Number(d.atenciones) || 1);
       return acc;
     }, 0);
 
-    const callCountRaw = data.reduce((acc, d) => {
+    const callCountRaw = rowsConAtenciones.reduce((acc, d) => {
       if (d.canalCall !== undefined) return acc + (Number(d.canalCall) || 0);
       if (String(d.anotador || '').toUpperCase().includes('CALL')) return acc + (Number(d.atenciones) || 1);
       return acc;
     }, 0);
 
     // CAPS es la diferencia de las CON TURNO menos BOT y CALL
-    const capsCountRaw = Math.max(0, conTurnoCountRaw - botCountRaw - callCountRaw);
+    const capsCountRaw = Math.max(0, conTurnoProgramadosRaw - botCountRaw - callCountRaw);
 
     // Porcentajes de canales con respecto al total de CON TURNOS (sin decimales)
-    const capsPct = fmtIntPct(capsCountRaw, conTurnoCountRaw);
-    const botPct = fmtIntPct(botCountRaw, conTurnoCountRaw);
-    const callPct = fmtIntPct(callCountRaw, conTurnoCountRaw);
+    const capsPct = fmtIntPct(capsCountRaw, conTurnoProgramadosRaw);
+    const botPct = fmtIntPct(botCountRaw, conTurnoProgramadosRaw);
+    const callPct = fmtIntPct(callCountRaw, conTurnoProgramadosRaw);
 
-    // Columnas Y, Z, AA directas para total anotado por cada canal
-    const capsYRaw = data.reduce((acc, d) => acc + (Number(d.canalCaps) || 0), 0);
-    const botZRaw = data.reduce((acc, d) => acc + (Number(d.canalBot) || 0), 0);
-    const callAARaw = data.reduce((acc, d) => acc + (Number(d.canalCall) || 0), 0);
+    // Columnas Y, Z, AA directas para total anotado por cada canal (Atenciones > 0)
+    const capsYRaw = rowsConAtenciones.reduce((acc, d) => acc + (Number(d.canalCaps) || 0), 0);
+    const botZRaw = rowsConAtenciones.reduce((acc, d) => acc + (Number(d.canalBot) || 0), 0);
+    const callAARaw = rowsConAtenciones.reduce((acc, d) => acc + (Number(d.canalCall) || 0), 0);
 
-    // No Atendido, Ausente y Suspendido por canal (columnas AJ a AR)
-    const capsNoAteRaw = data.reduce((acc, d) => acc + (Number(d.capsNoAtendido) || 0), 0);
-    const capsAuseRaw = data.reduce((acc, d) => acc + (Number(d.capsAusente) || 0), 0);
-    const capsSuspRaw = data.reduce((acc, d) => acc + (Number(d.capsSuspendido) || 0), 0);
+    // No Atendido, Ausente y Suspendido por canal (columnas AJ a AR, Atenciones > 0)
+    const capsNoAteRaw = rowsConAtenciones.reduce((acc, d) => acc + (Number(d.capsNoAtendido) || 0), 0);
+    const capsAuseRaw = rowsConAtenciones.reduce((acc, d) => acc + (Number(d.capsAusente) || 0), 0);
+    const capsSuspRaw = rowsConAtenciones.reduce((acc, d) => acc + (Number(d.capsSuspendido) || 0), 0);
 
-    const botNoAteRaw = data.reduce((acc, d) => acc + (Number(d.botNoAtendido) || 0), 0);
-    const botAuseRaw = data.reduce((acc, d) => acc + (Number(d.botAusente) || 0), 0);
-    const botSuspRaw = data.reduce((acc, d) => acc + (Number(d.botSuspendido) || 0), 0);
+    const botNoAteRaw = rowsConAtenciones.reduce((acc, d) => acc + (Number(d.botNoAtendido) || 0), 0);
+    const botAuseRaw = rowsConAtenciones.reduce((acc, d) => acc + (Number(d.botAusente) || 0), 0);
+    const botSuspRaw = rowsConAtenciones.reduce((acc, d) => acc + (Number(d.botSuspendido) || 0), 0);
 
-    const callNoAteRaw = data.reduce((acc, d) => acc + (Number(d.callNoAtendido) || 0), 0);
-    const callAuseRaw = data.reduce((acc, d) => acc + (Number(d.callAusente) || 0), 0);
-    const callSuspRaw = data.reduce((acc, d) => acc + (Number(d.callSuspendido) || 0), 0);
+    const callNoAteRaw = rowsConAtenciones.reduce((acc, d) => acc + (Number(d.callNoAtendido) || 0), 0);
+    const callAuseRaw = rowsConAtenciones.reduce((acc, d) => acc + (Number(d.callAusente) || 0), 0);
+    const callSuspRaw = rowsConAtenciones.reduce((acc, d) => acc + (Number(d.callSuspendido) || 0), 0);
 
     // Total anotado por cada canal (Y/Z/AA + NoAte + Ause + Susp)
     const capsAnotadoRaw = capsYRaw + capsNoAteRaw + capsAuseRaw + capsSuspRaw;
@@ -375,7 +390,7 @@ export default function KPICards({
       {/* 3. TABLA PROGRAMADOS */}
       <div className="bg-white border-l-4 border-indigo-500 px-3 py-1.5 shadow-xs rounded flex flex-col justify-between min-h-[78px] lg:col-span-5">
         <div className="flex justify-between items-center mb-0.5">
-          <span className="text-[10px] text-slate-500 font-bold uppercase tracking-tight">PROGRAMADOS</span>
+          <span className="text-[10px] text-slate-500 font-bold tracking-tight">PROGRAMADOS en Días ATENDIDOS</span>
           <span className="text-[8.5px] text-slate-400 font-semibold">% S/ C.TURNO · % S/ ANOT. CANAL</span>
         </div>
         <table className="w-full text-xs">

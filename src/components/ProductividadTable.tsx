@@ -59,6 +59,7 @@ export default function ProductividadTable({
         susp: number;
         totHabiles: number;
         conTurno: number;
+        conTurnoAtendidos: number;
         sinTurno: number;
         canalCaps: number;
         canalBot: number;
@@ -103,6 +104,7 @@ export default function ProductividadTable({
           susp: 0,
           totHabiles: 0,
           conTurno: 0,
+          conTurnoAtendidos: 0,
           sinTurno: 0,
           canalCaps: 0,
           canalBot: 0,
@@ -194,29 +196,44 @@ export default function ProductividadTable({
           }
         }
 
-        // Canales BOT, CALL
-        if (t.canalBot !== undefined && t.canalBot !== null && !isNaN(Number(t.canalBot)) && String(t.canalBot).trim() !== '') {
-          p.canalBot += Number(t.canalBot) || 0;
-        } else if (String(t.anotador || '').toUpperCase().includes('BOT')) {
-          p.canalBot += atenciones;
-        }
+        // Grupo Programados: solo sumar filas donde columna G Atenciones > 0
+        if (atenciones > 0) {
+          if (t.conTurno !== undefined) {
+            p.conTurnoAtendidos += Number(t.conTurno) || 0;
+          } else {
+            const tipo = String(t.tipo || '').toLowerCase();
+            if (
+              tipo.includes('con turno') ||
+              (!tipo.includes('sin turno') && (tipo.includes('program') || tipo.includes('sobre')))
+            ) {
+              p.conTurnoAtendidos += atenciones;
+            }
+          }
 
-        if (t.canalCall !== undefined && t.canalCall !== null && !isNaN(Number(t.canalCall)) && String(t.canalCall).trim() !== '') {
-          p.canalCall += Number(t.canalCall) || 0;
-        } else if (String(t.anotador || '').toUpperCase().includes('CALL')) {
-          p.canalCall += atenciones;
-        }
+          // Canales BOT, CALL
+          if (t.canalBot !== undefined && t.canalBot !== null && !isNaN(Number(t.canalBot)) && String(t.canalBot).trim() !== '') {
+            p.canalBot += Number(t.canalBot) || 0;
+          } else if (String(t.anotador || '').toUpperCase().includes('BOT')) {
+            p.canalBot += atenciones;
+          }
 
-        // No Atendido, Ausente y Suspendido por canal (AJ-AR)
-        p.capsNoAte += Number(t.capsNoAtendido) || 0;
-        p.capsAuse += Number(t.capsAusente) || 0;
-        p.capsSusp += Number(t.capsSuspendido) || 0;
-        p.botNoAte += Number(t.botNoAtendido) || 0;
-        p.botAuse += Number(t.botAusente) || 0;
-        p.botSusp += Number(t.botSuspendido) || 0;
-        p.callNoAte += Number(t.callNoAtendido) || 0;
-        p.callAuse += Number(t.callAusente) || 0;
-        p.callSusp += Number(t.callSuspendido) || 0;
+          if (t.canalCall !== undefined && t.canalCall !== null && !isNaN(Number(t.canalCall)) && String(t.canalCall).trim() !== '') {
+            p.canalCall += Number(t.canalCall) || 0;
+          } else if (String(t.anotador || '').toUpperCase().includes('CALL')) {
+            p.canalCall += atenciones;
+          }
+
+          // No Atendido, Ausente y Suspendido por canal (AJ-AR)
+          p.capsNoAte += Number(t.capsNoAtendido) || 0;
+          p.capsAuse += Number(t.capsAusente) || 0;
+          p.capsSusp += Number(t.capsSuspendido) || 0;
+          p.botNoAte += Number(t.botNoAtendido) || 0;
+          p.botAuse += Number(t.botAusente) || 0;
+          p.botSusp += Number(t.botSuspendido) || 0;
+          p.callNoAte += Number(t.callNoAtendido) || 0;
+          p.callAuse += Number(t.callAusente) || 0;
+          p.callSusp += Number(t.callSuspendido) || 0;
+        }
       }
 
       if (t.fecha) {
@@ -249,11 +266,11 @@ export default function ProductividadTable({
       const dias = p.fechas.size;
       const diasHabiles = p.fechasHabiles.size;
 
-      // CAPS = Con Turno menos BOT y CALL
-      const canalCaps = Math.max(0, p.conTurno - p.canalBot - p.canalCall);
-      const pctCaps = p.conTurno > 0 ? Math.round((canalCaps / p.conTurno) * 100) + '%' : '0%';
-      const pctBot = p.conTurno > 0 ? Math.round((p.canalBot / p.conTurno) * 100) + '%' : '0%';
-      const pctCall = p.conTurno > 0 ? Math.round((p.canalCall / p.conTurno) * 100) + '%' : '0%';
+      // CAPS = Con Turno menos BOT y CALL (solo filas con Atenciones > 0)
+      const canalCaps = Math.max(0, p.conTurnoAtendidos - p.canalBot - p.canalCall);
+      const pctCaps = p.conTurnoAtendidos > 0 ? Math.round((canalCaps / p.conTurnoAtendidos) * 100) + '%' : '0%';
+      const pctBot = p.conTurnoAtendidos > 0 ? Math.round((p.canalBot / p.conTurnoAtendidos) * 100) + '%' : '0%';
+      const pctCall = p.conTurnoAtendidos > 0 ? Math.round((p.canalCall / p.conTurnoAtendidos) * 100) + '%' : '0%';
 
       // Porcentajes de Triage respecto a TOT de cada profesional
       const pctSinAsignar = p.tot > 0 ? Math.round((p.triageSinAsignar / p.tot) * 100) + '%' : '0%';
@@ -297,6 +314,7 @@ export default function ProductividadTable({
         callAuse: p.callAuse,
         callSusp: p.callSusp,
         conTurno: p.conTurno,
+        conTurnoAtendidos: p.conTurnoAtendidos,
         sinTurno: p.sinTurno,
         triageSinAsignar: p.triageSinAsignar,
         triageResucitacion: p.triageResucitacion,
@@ -404,6 +422,7 @@ export default function ProductividadTable({
     let callAuse = 0;
     let callSusp = 0;
     let conTurno = 0;
+    let conTurnoAtendidos = 0;
     let sinTurno = 0;
     let sumProhab = 0;
     let countProhab = 0;
@@ -435,6 +454,7 @@ export default function ProductividadTable({
       callAuse += p.callAuse || 0;
       callSusp += p.callSusp || 0;
       conTurno += p.conTurno;
+      conTurnoAtendidos += p.conTurnoAtendidos || 0;
       sinTurno += p.sinTurno;
       triageSinAsignar += p.triageSinAsignar || 0;
       triageResucitacion += p.triageResucitacion || 0;
@@ -453,9 +473,9 @@ export default function ProductividadTable({
     const avgProhab = countProhab > 0
       ? (isGuardia ? String(Math.round(sumProhab / countProhab)) : (sumProhab / countProhab).toFixed(1))
       : (isGuardia ? '0' : '0.0');
-    const pctCaps = conTurno > 0 ? Math.round((canalCaps / conTurno) * 100) + '%' : '0%';
-    const pctBot = conTurno > 0 ? Math.round((canalBot / conTurno) * 100) + '%' : '0%';
-    const pctCall = conTurno > 0 ? Math.round((canalCall / conTurno) * 100) + '%' : '0%';
+    const pctCaps = conTurnoAtendidos > 0 ? Math.round((canalCaps / conTurnoAtendidos) * 100) + '%' : '0%';
+    const pctBot = conTurnoAtendidos > 0 ? Math.round((canalBot / conTurnoAtendidos) * 100) + '%' : '0%';
+    const pctCall = conTurnoAtendidos > 0 ? Math.round((canalCall / conTurnoAtendidos) * 100) + '%' : '0%';
     const pctTotSinAsignar = tot > 0 ? Math.round((triageSinAsignar / tot) * 100) + '%' : '0%';
     const pctTotResucitacion = tot > 0 ? Math.round((triageResucitacion / tot) * 100) + '%' : '0%';
     const pctTotEmergencia = tot > 0 ? Math.round((triageEmergencia / tot) * 100) + '%' : '0%';
@@ -825,9 +845,9 @@ export default function ProductividadTable({
                   {/* TITULO ARRIBA QUE ABARCA LOS TRES CANALES DE PROGRAMADOS */}
                   <th
                     colSpan={12}
-                    className="py-1 px-2 border-b border-l border-r border-indigo-200 bg-indigo-100/70 text-center text-[10px] font-bold text-indigo-900 tracking-wider"
+                    className="py-1 px-2 border-b border-l border-r border-indigo-200 bg-indigo-100/70 text-center text-[10px] font-bold text-indigo-900 tracking-wider normal-case"
                   >
-                    Programados
+                    PROGRAMADOS DE DÍAS de ATENCIÓN
                   </th>
                   <th
                     rowSpan={3}

@@ -128,6 +128,18 @@ export default function LeftCharts({
   activeTab = 'AMBULATORIO',
   profesionales = []
 }: LeftChartsProps) {
+  const [selectedCanales, setSelectedCanales] = React.useState<Array<'CAPS' | 'BOT' | 'CALL'>>([
+    'CAPS',
+    'BOT',
+    'CALL',
+  ]);
+
+  const toggleCanal = (canal: 'CAPS' | 'BOT' | 'CALL') => {
+    setSelectedCanales((prev) =>
+      prev.includes(canal) ? prev.filter((c) => c !== canal) : [...prev, canal]
+    );
+  };
+
   // --- AMBULATORIO CHARTS ---
   const ambPorTurno = useMemo(() => {
     let m = 0, t = 0, n = 0;
@@ -338,6 +350,106 @@ export default function LeftCharts({
     ].filter(x => x.count > 0);
   }, [data]);
 
+  const ambProgramadosDiasAtendidos = useMemo(() => {
+    if (activeTab !== 'AMBULATORIO' || !data) return [];
+
+    const rowsConAtenciones = data.filter(
+      (d) => (d.atenciones !== undefined ? (Number(d.atenciones) || 0) : 1) > 0
+    );
+
+    const conTurnoProgramadosRaw = rowsConAtenciones.reduce((acc, d) => {
+      if (typeof d.conTurno === 'number') return acc + (Number(d.conTurno) || 0);
+      const t = String(d.tipo || '').trim().toLowerCase();
+      if (t === 'con turno' || t === 'con_turno' || t === 'con-turno') return acc + 1;
+      if (t === 'sin turno' || t === 'sin_turno' || t === 'sin-turno') return acc;
+      if (t === 'programado' || t === 'sobreturno' || t === 'sobre turno') return acc + 1;
+      if (t === 'atención inmediata' || t === 'atencion inmediata' || t === 'inmediata' || t === 'espontánea' || t === 'espontanea') return acc;
+      return acc + (t.includes('con turno') || (!t.includes('sin turno') && (t.includes('program') || t.includes('sobre'))) ? 1 : 0);
+    }, 0);
+
+    const botAte = rowsConAtenciones.reduce((acc, d) => {
+      if (d.canalBot !== undefined) return acc + (Number(d.canalBot) || 0);
+      if (String(d.anotador || '').toUpperCase().includes('BOT')) return acc + (Number(d.atenciones) || 1);
+      return acc;
+    }, 0);
+
+    const callAte = rowsConAtenciones.reduce((acc, d) => {
+      if (d.canalCall !== undefined) return acc + (Number(d.canalCall) || 0);
+      if (String(d.anotador || '').toUpperCase().includes('CALL')) return acc + (Number(d.atenciones) || 1);
+      return acc;
+    }, 0);
+
+    const capsAte = Math.max(0, conTurnoProgramadosRaw - botAte - callAte);
+
+    const capsNoAte = rowsConAtenciones.reduce((acc, d) => acc + (Number(d.capsNoAtendido) || 0), 0);
+    const capsAuse = rowsConAtenciones.reduce((acc, d) => acc + (Number(d.capsAusente) || 0), 0);
+    const capsSusp = rowsConAtenciones.reduce((acc, d) => acc + (Number(d.capsSuspendido) || 0), 0);
+
+    const botNoAte = rowsConAtenciones.reduce((acc, d) => acc + (Number(d.botNoAtendido) || 0), 0);
+    const botAuse = rowsConAtenciones.reduce((acc, d) => acc + (Number(d.botAusente) || 0), 0);
+    const botSusp = rowsConAtenciones.reduce((acc, d) => acc + (Number(d.botSuspendido) || 0), 0);
+
+    const callNoAte = rowsConAtenciones.reduce((acc, d) => acc + (Number(d.callNoAtendido) || 0), 0);
+    const callAuse = rowsConAtenciones.reduce((acc, d) => acc + (Number(d.callAusente) || 0), 0);
+    const callSusp = rowsConAtenciones.reduce((acc, d) => acc + (Number(d.callSuspendido) || 0), 0);
+
+    const hasCaps = selectedCanales.includes('CAPS');
+    const hasBot = selectedCanales.includes('BOT');
+    const hasCall = selectedCanales.includes('CALL');
+
+    const ate = (hasCaps ? capsAte : 0) + (hasBot ? botAte : 0) + (hasCall ? callAte : 0);
+    const noAte = (hasCaps ? capsNoAte : 0) + (hasBot ? botNoAte : 0) + (hasCall ? callNoAte : 0);
+    const ause = (hasCaps ? capsAuse : 0) + (hasBot ? botAuse : 0) + (hasCall ? callAuse : 0);
+    const susp = (hasCaps ? capsSusp : 0) + (hasBot ? botSusp : 0) + (hasCall ? callSusp : 0);
+    const anot = ate + noAte + ause + susp;
+
+    const fmtIntPct = (num: number, den: number) =>
+      den > 0 ? Math.round((num / den) * 100) + '%' : '0%';
+
+    const atePct = fmtIntPct(ate, anot);
+    const noAtePct = fmtIntPct(noAte, anot);
+    const ausePct = fmtIntPct(ause, anot);
+    const suspPct = fmtIntPct(susp, anot);
+
+    return [
+      {
+        name: 'ANOT',
+        count: anot,
+        pct: anot > 0 ? '100%' : '0%',
+        barLabel: anot.toLocaleString('es-AR'),
+        fill: '#6366f1',
+      },
+      {
+        name: 'Atendidos',
+        count: ate,
+        pct: atePct,
+        barLabel: `${ate.toLocaleString('es-AR')} (${atePct})`,
+        fill: '#10b981',
+      },
+      {
+        name: 'No Ate',
+        count: noAte,
+        pct: noAtePct,
+        barLabel: `${noAte.toLocaleString('es-AR')} (${noAtePct})`,
+        fill: '#f59e0b',
+      },
+      {
+        name: 'Ause',
+        count: ause,
+        pct: ausePct,
+        barLabel: `${ause.toLocaleString('es-AR')} (${ausePct})`,
+        fill: '#ef4444',
+      },
+      {
+        name: 'Susp',
+        count: susp,
+        pct: suspPct,
+        barLabel: `${susp.toLocaleString('es-AR')} (${suspPct})`,
+        fill: '#64748b',
+      },
+    ];
+  }, [data, activeTab, selectedCanales]);
+
   const ambPorCAPS = useMemo(() => countByProperty(data, 'caps').slice(0, 10), [data]);
 
   const ambDiasAnotados = useMemo(() => {
@@ -472,6 +584,90 @@ export default function LeftCharts({
   // --- AMBULATORIO VIEW (ORIGINAL RENDERING PRESERVED) ---
   return (
     <div className="flex flex-col gap-2">
+      {/* Gráfico de barras PROGRAMADOS en Días ATENDIDOS con filtro por Canal */}
+      <ChartCard
+        title="PROGRAMADOS en Días ATENDIDOS"
+        preserveTitleCase
+        isPrinting={isPrinting}
+        headerExtra={
+          !isPrinting ? (
+            <div className="flex items-center gap-1 flex-wrap">
+              <span className="text-[9.5px] font-bold uppercase text-slate-500 mr-0.5">
+                Canal:
+              </span>
+              {(['CAPS', 'BOT', 'CALL'] as const).map((canal) => {
+                const checked = selectedCanales.includes(canal);
+                return (
+                  <label
+                    key={canal}
+                    className={cn(
+                      'inline-flex items-center gap-1 cursor-pointer select-none text-[9.5px] font-semibold border rounded px-1.5 py-0.5 transition-colors',
+                      checked
+                        ? 'bg-indigo-50 border-indigo-300 text-indigo-700'
+                        : 'bg-slate-50 border-slate-200 text-slate-500 hover:text-slate-800'
+                    )}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => toggleCanal(canal)}
+                      className="w-2.5 h-2.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                    />
+                    <span>{canal}</span>
+                  </label>
+                );
+              })}
+            </div>
+          ) : undefined
+        }
+      >
+        <PrintOptimizedContainer height={165} isPrinting={isPrinting} width={370}>
+          <BarChart
+            data={ambProgramadosDiasAtendidos}
+            margin={{ top: 20, right: 12, left: -20, bottom: 0 }}
+          >
+            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
+            <XAxis dataKey="name" tick={{ fontSize: 10 }} interval={0} />
+            <YAxis
+              tick={{ fontSize: 9 }}
+              domain={[0, (dataMax: number) => Math.ceil(dataMax * 1.18)]}
+            />
+            <RechartsTooltip
+              cursor={{ fill: '#f1f5f9' }}
+              contentStyle={{
+                borderRadius: '6px',
+                border: 'none',
+                boxShadow: '0 2px 6px rgba(0,0,0,0.12)',
+                padding: '6px 8px',
+                fontSize: '10px',
+              }}
+              formatter={(value: any, _name: any, props: any) => {
+                const item = props?.payload;
+                if (item?.name === 'ANOT') {
+                  return [Number(value).toLocaleString('es-AR'), 'Total ANOT'];
+                }
+                return [
+                  `${Number(value).toLocaleString('es-AR')} (${item?.pct || '0%'})`,
+                  '% s/ ANOT',
+                ];
+              }}
+            />
+            <Bar dataKey="count" radius={[3, 3, 0, 0]} name="Turnos">
+              {ambProgramadosDiasAtendidos.map((entry) => (
+                <Cell key={entry.name} fill={entry.fill} />
+              ))}
+              <LabelList
+                dataKey="barLabel"
+                position="top"
+                fill="#334155"
+                fontSize={8.5}
+                fontWeight="bold"
+              />
+            </Bar>
+          </BarChart>
+        </PrintOptimizedContainer>
+      </ChartCard>
+
       {/* 0. Por Anotador y PROGRAMADOS (Lado a Lado) */}
       <div className="grid grid-cols-2 gap-2">
         <ChartCard title="Por Anotador" isPrinting={isPrinting}>
@@ -674,15 +870,30 @@ export default function LeftCharts({
   );
 }
 
-function ChartCard({ title, children, isPrinting = false }: { title: string; children: React.ReactNode; isPrinting?: boolean }) {
+function ChartCard({
+  title,
+  headerExtra,
+  preserveTitleCase = false,
+  children,
+  isPrinting = false,
+}: {
+  title: string;
+  headerExtra?: React.ReactNode;
+  preserveTitleCase?: boolean;
+  children: React.ReactNode;
+  isPrinting?: boolean;
+}) {
   const cardRef = useRef<HTMLDivElement>(null);
   return (
     <div ref={cardRef} className={cn(
       "bg-white border border-slate-200 rounded p-2 shadow-sm",
       isPrinting ? "h-auto overflow-visible block" : "flex flex-col shrink-0"
     )}>
-      <div className="flex justify-between items-center mb-2 shrink-0">
-        <h3 className="text-[10px] font-bold uppercase text-slate-500">{title}</h3>
+      <div className="flex justify-between items-start gap-2 mb-2 shrink-0">
+        <div className="flex items-center gap-2 flex-wrap min-w-0">
+          <h3 className={cn("text-[10px] font-bold text-slate-500", !preserveTitleCase && "uppercase")}>{title}</h3>
+          {headerExtra}
+        </div>
         {!isPrinting && <DownloadPdfButton targetRef={cardRef} filename={title.replace(/\s+/g, '-').toLowerCase()} />}
       </div>
       <div className={cn(isPrinting ? "w-full overflow-visible h-auto block" : "flex-1 w-full bg-white relative")}>

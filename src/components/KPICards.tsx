@@ -141,16 +141,6 @@ export default function KPICards({
     // CAPS es la diferencia de las CON TURNO menos BOT y CALL
     const capsCountRaw = Math.max(0, conTurnoProgramadosRaw - botCountRaw - callCountRaw);
 
-    // Porcentajes de canales con respecto al total de CON TURNOS (sin decimales)
-    const capsPct = fmtIntPct(capsCountRaw, conTurnoProgramadosRaw);
-    const botPct = fmtIntPct(botCountRaw, conTurnoProgramadosRaw);
-    const callPct = fmtIntPct(callCountRaw, conTurnoProgramadosRaw);
-
-    // Columnas Y, Z, AA directas para total anotado por cada canal (Atenciones > 0)
-    const capsYRaw = rowsConAtenciones.reduce((acc, d) => acc + (Number(d.canalCaps) || 0), 0);
-    const botZRaw = rowsConAtenciones.reduce((acc, d) => acc + (Number(d.canalBot) || 0), 0);
-    const callAARaw = rowsConAtenciones.reduce((acc, d) => acc + (Number(d.canalCall) || 0), 0);
-
     // No Atendido, Ausente y Suspendido por canal (columnas AJ a AR, Atenciones > 0)
     const capsNoAteRaw = rowsConAtenciones.reduce((acc, d) => acc + (Number(d.capsNoAtendido) || 0), 0);
     const capsAuseRaw = rowsConAtenciones.reduce((acc, d) => acc + (Number(d.capsAusente) || 0), 0);
@@ -164,22 +154,38 @@ export default function KPICards({
     const callAuseRaw = rowsConAtenciones.reduce((acc, d) => acc + (Number(d.callAusente) || 0), 0);
     const callSuspRaw = rowsConAtenciones.reduce((acc, d) => acc + (Number(d.callSuspendido) || 0), 0);
 
-    // Total anotado por cada canal (Y/Z/AA + NoAte + Ause + Susp)
-    const capsAnotadoRaw = capsYRaw + capsNoAteRaw + capsAuseRaw + capsSuspRaw;
-    const botAnotadoRaw = botZRaw + botNoAteRaw + botAuseRaw + botSuspRaw;
-    const callAnotadoRaw = callAARaw + callNoAteRaw + callAuseRaw + callSuspRaw;
+    // ANOT por cada canal = Atendidos + No Ate + Ause + Susp
+    const capsAnotadoRaw = capsCountRaw + capsNoAteRaw + capsAuseRaw + capsSuspRaw;
+    const botAnotadoRaw = botCountRaw + botNoAteRaw + botAuseRaw + botSuspRaw;
+    const callAnotadoRaw = callCountRaw + callNoAteRaw + callAuseRaw + callSuspRaw;
 
+    // Porcentajes de Atendidos, No Ate, Ause y Susp respecto a ANOT de cada canal
+    const capsPct = fmtIntPct(capsCountRaw, capsAnotadoRaw);
     const capsNoAtePct = fmtIntPct(capsNoAteRaw, capsAnotadoRaw);
     const capsAusePct = fmtIntPct(capsAuseRaw, capsAnotadoRaw);
     const capsSuspPct = fmtIntPct(capsSuspRaw, capsAnotadoRaw);
 
+    const botPct = fmtIntPct(botCountRaw, botAnotadoRaw);
     const botNoAtePct = fmtIntPct(botNoAteRaw, botAnotadoRaw);
     const botAusePct = fmtIntPct(botAuseRaw, botAnotadoRaw);
     const botSuspPct = fmtIntPct(botSuspRaw, botAnotadoRaw);
 
+    const callPct = fmtIntPct(callCountRaw, callAnotadoRaw);
     const callNoAtePct = fmtIntPct(callNoAteRaw, callAnotadoRaw);
     const callAusePct = fmtIntPct(callAuseRaw, callAnotadoRaw);
     const callSuspPct = fmtIntPct(callSuspRaw, callAnotadoRaw);
+
+    // Fila TOTAL del KPI PROGRAMADOS en Días ATENDIDOS
+    const progTotalAnotRaw = capsAnotadoRaw + botAnotadoRaw + callAnotadoRaw;
+    const progTotalAteRaw = capsCountRaw + botCountRaw + callCountRaw;
+    const progTotalNoAteRaw = capsNoAteRaw + botNoAteRaw + callNoAteRaw;
+    const progTotalAuseRaw = capsAuseRaw + botAuseRaw + callAuseRaw;
+    const progTotalSuspRaw = capsSuspRaw + botSuspRaw + callSuspRaw;
+
+    const progTotalAtePct = fmtIntPct(progTotalAteRaw, progTotalAnotRaw);
+    const progTotalNoAtePct = fmtIntPct(progTotalNoAteRaw, progTotalAnotRaw);
+    const progTotalAusePct = fmtIntPct(progTotalAuseRaw, progTotalAnotRaw);
+    const progTotalSuspPct = fmtIntPct(progTotalSuspRaw, progTotalAnotRaw);
 
     return {
       totalAtenciones: totalAtenciones.toLocaleString('es-AR'),
@@ -196,6 +202,7 @@ export default function KPICards({
       conTurnoPct,
       sinTurnoCount: sinTurnoCountRaw.toLocaleString('es-AR'),
       sinTurnoPct,
+      capsAnot: capsAnotadoRaw.toLocaleString('es-AR'),
       capsCount: capsCountRaw.toLocaleString('es-AR'),
       capsPct,
       capsNoAte: capsNoAteRaw.toLocaleString('es-AR'),
@@ -204,6 +211,7 @@ export default function KPICards({
       capsAusePct,
       capsSusp: capsSuspRaw.toLocaleString('es-AR'),
       capsSuspPct,
+      botAnot: botAnotadoRaw.toLocaleString('es-AR'),
       botCount: botCountRaw.toLocaleString('es-AR'),
       botPct,
       botNoAte: botNoAteRaw.toLocaleString('es-AR'),
@@ -212,6 +220,7 @@ export default function KPICards({
       botAusePct,
       botSusp: botSuspRaw.toLocaleString('es-AR'),
       botSuspPct,
+      callAnot: callAnotadoRaw.toLocaleString('es-AR'),
       callCount: callCountRaw.toLocaleString('es-AR'),
       callPct,
       callNoAte: callNoAteRaw.toLocaleString('es-AR'),
@@ -220,6 +229,15 @@ export default function KPICards({
       callAusePct,
       callSusp: callSuspRaw.toLocaleString('es-AR'),
       callSuspPct,
+      progTotalAnot: progTotalAnotRaw.toLocaleString('es-AR'),
+      progTotalAte: progTotalAteRaw.toLocaleString('es-AR'),
+      progTotalAtePct,
+      progTotalNoAte: progTotalNoAteRaw.toLocaleString('es-AR'),
+      progTotalNoAtePct,
+      progTotalAuse: progTotalAuseRaw.toLocaleString('es-AR'),
+      progTotalAusePct,
+      progTotalSusp: progTotalSuspRaw.toLocaleString('es-AR'),
+      progTotalSuspPct,
     };
   }, [data, activeTab]);
 
@@ -388,90 +406,128 @@ export default function KPICards({
       </div>
 
       {/* 3. TABLA PROGRAMADOS */}
-      <div className="bg-white border-l-4 border-indigo-500 px-3 py-1.5 shadow-xs rounded flex flex-col justify-between min-h-[78px] lg:col-span-5">
+      <div className="bg-white border-l-4 border-indigo-500 px-2.5 py-1.5 shadow-xs rounded flex flex-col justify-between min-h-[78px] lg:col-span-5">
         <div className="flex justify-between items-center mb-0.5">
           <span className="text-[10px] text-slate-500 font-bold tracking-tight">PROGRAMADOS en Días ATENDIDOS</span>
-          <span className="text-[8.5px] text-slate-400 font-semibold">% S/ C.TURNO · % S/ ANOT. CANAL</span>
+          <span className="text-[8.5px] text-slate-400 font-semibold">% S/ ANOT</span>
         </div>
-        <table className="w-full text-xs">
-          <thead>
-            <tr className="border-b border-slate-100 text-[9px] text-slate-400 font-bold uppercase tracking-tight">
-              <th className="pb-0.5 text-left font-bold"></th>
-              <th className="pb-0.5 text-right font-bold pr-1.5">Atendidos</th>
-              <th className="pb-0.5 text-right font-bold px-1">No Ate</th>
-              <th className="pb-0.5 text-right font-bold px-1">Ause</th>
-              <th className="pb-0.5 text-right font-bold pl-1">Susp</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            <tr>
-              <td className="py-0.5 text-indigo-900 font-bold text-[10px] flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 inline-block shrink-0"></span>
-                CAPS
-              </td>
-              <td className="py-0.5 text-right font-mono text-[10px] pr-1.5 whitespace-nowrap">
-                <span className="font-bold text-slate-800">{metrics.capsCount}</span>
-                <span className="font-semibold text-indigo-700 ml-0.5">({metrics.capsPct})</span>
-              </td>
-              <td className="py-0.5 text-right font-mono text-[10px] px-1 whitespace-nowrap">
-                <span className="font-bold text-amber-800">{metrics.capsNoAte}</span>
-                <span className="font-semibold text-amber-700 ml-0.5">({metrics.capsNoAtePct})</span>
-              </td>
-              <td className="py-0.5 text-right font-mono text-[10px] px-1 whitespace-nowrap">
-                <span className="font-bold text-rose-800">{metrics.capsAuse}</span>
-                <span className="font-semibold text-rose-700 ml-0.5">({metrics.capsAusePct})</span>
-              </td>
-              <td className="py-0.5 text-right font-mono text-[10px] pl-1 whitespace-nowrap">
-                <span className="font-bold text-slate-700">{metrics.capsSusp}</span>
-                <span className="font-semibold text-slate-500 ml-0.5">({metrics.capsSuspPct})</span>
-              </td>
-            </tr>
-            <tr>
-              <td className="py-0.5 text-blue-900 font-bold text-[10px] flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-blue-500 inline-block shrink-0"></span>
-                BOT
-              </td>
-              <td className="py-0.5 text-right font-mono text-[10px] pr-1.5 whitespace-nowrap">
-                <span className="font-bold text-slate-800">{metrics.botCount}</span>
-                <span className="font-semibold text-blue-700 ml-0.5">({metrics.botPct})</span>
-              </td>
-              <td className="py-0.5 text-right font-mono text-[10px] px-1 whitespace-nowrap">
-                <span className="font-bold text-amber-800">{metrics.botNoAte}</span>
-                <span className="font-semibold text-amber-700 ml-0.5">({metrics.botNoAtePct})</span>
-              </td>
-              <td className="py-0.5 text-right font-mono text-[10px] px-1 whitespace-nowrap">
-                <span className="font-bold text-rose-800">{metrics.botAuse}</span>
-                <span className="font-semibold text-rose-700 ml-0.5">({metrics.botAusePct})</span>
-              </td>
-              <td className="py-0.5 text-right font-mono text-[10px] pl-1 whitespace-nowrap">
-                <span className="font-bold text-slate-700">{metrics.botSusp}</span>
-                <span className="font-semibold text-slate-500 ml-0.5">({metrics.botSuspPct})</span>
-              </td>
-            </tr>
-            <tr>
-              <td className="py-0.5 text-purple-900 font-bold text-[10px] flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-purple-500 inline-block shrink-0"></span>
-                CALL
-              </td>
-              <td className="py-0.5 text-right font-mono text-[10px] pr-1.5 whitespace-nowrap">
-                <span className="font-bold text-slate-800">{metrics.callCount}</span>
-                <span className="font-semibold text-purple-700 ml-0.5">({metrics.callPct})</span>
-              </td>
-              <td className="py-0.5 text-right font-mono text-[10px] px-1 whitespace-nowrap">
-                <span className="font-bold text-amber-800">{metrics.callNoAte}</span>
-                <span className="font-semibold text-amber-700 ml-0.5">({metrics.callNoAtePct})</span>
-              </td>
-              <td className="py-0.5 text-right font-mono text-[10px] px-1 whitespace-nowrap">
-                <span className="font-bold text-rose-800">{metrics.callAuse}</span>
-                <span className="font-semibold text-rose-700 ml-0.5">({metrics.callAusePct})</span>
-              </td>
-              <td className="py-0.5 text-right font-mono text-[10px] pl-1 whitespace-nowrap">
-                <span className="font-bold text-slate-700">{metrics.callSusp}</span>
-                <span className="font-semibold text-slate-500 ml-0.5">({metrics.callSuspPct})</span>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="border-b border-slate-100 text-[9px] text-slate-400 font-bold uppercase tracking-tight">
+                <th className="pb-0.5 text-left font-bold pr-1"></th>
+                <th className="pb-0.5 text-right font-bold px-1">ANOT</th>
+                <th className="pb-0.5 text-right font-bold px-1">Atendidos</th>
+                <th className="pb-0.5 text-right font-bold px-1">No Ate</th>
+                <th className="pb-0.5 text-right font-bold px-1">Ause</th>
+                <th className="pb-0.5 text-right font-bold pl-1">Susp</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              <tr>
+                <td className="py-0.5 text-indigo-900 font-bold text-[9.5px] pr-1 flex items-center gap-1 whitespace-nowrap">
+                  <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 inline-block shrink-0"></span>
+                  CAPS
+                </td>
+                <td className="py-0.5 text-right font-mono font-bold text-slate-900 text-[9.5px] px-1 whitespace-nowrap">
+                  {metrics.capsAnot}
+                </td>
+                <td className="py-0.5 text-right font-mono text-[9.5px] px-1 whitespace-nowrap">
+                  <span className="font-bold text-slate-800">{metrics.capsCount}</span>
+                  <span className="font-semibold text-indigo-700 ml-0.5">({metrics.capsPct})</span>
+                </td>
+                <td className="py-0.5 text-right font-mono text-[9.5px] px-1 whitespace-nowrap">
+                  <span className="font-bold text-amber-800">{metrics.capsNoAte}</span>
+                  <span className="font-semibold text-amber-700 ml-0.5">({metrics.capsNoAtePct})</span>
+                </td>
+                <td className="py-0.5 text-right font-mono text-[9.5px] px-1 whitespace-nowrap">
+                  <span className="font-bold text-rose-800">{metrics.capsAuse}</span>
+                  <span className="font-semibold text-rose-700 ml-0.5">({metrics.capsAusePct})</span>
+                </td>
+                <td className="py-0.5 text-right font-mono text-[9.5px] pl-1 whitespace-nowrap">
+                  <span className="font-bold text-slate-700">{metrics.capsSusp}</span>
+                  <span className="font-semibold text-slate-500 ml-0.5">({metrics.capsSuspPct})</span>
+                </td>
+              </tr>
+              <tr>
+                <td className="py-0.5 text-blue-900 font-bold text-[9.5px] pr-1 flex items-center gap-1 whitespace-nowrap">
+                  <span className="w-1.5 h-1.5 rounded-full bg-blue-500 inline-block shrink-0"></span>
+                  BOT
+                </td>
+                <td className="py-0.5 text-right font-mono font-bold text-slate-900 text-[9.5px] px-1 whitespace-nowrap">
+                  {metrics.botAnot}
+                </td>
+                <td className="py-0.5 text-right font-mono text-[9.5px] px-1 whitespace-nowrap">
+                  <span className="font-bold text-slate-800">{metrics.botCount}</span>
+                  <span className="font-semibold text-blue-700 ml-0.5">({metrics.botPct})</span>
+                </td>
+                <td className="py-0.5 text-right font-mono text-[9.5px] px-1 whitespace-nowrap">
+                  <span className="font-bold text-amber-800">{metrics.botNoAte}</span>
+                  <span className="font-semibold text-amber-700 ml-0.5">({metrics.botNoAtePct})</span>
+                </td>
+                <td className="py-0.5 text-right font-mono text-[9.5px] px-1 whitespace-nowrap">
+                  <span className="font-bold text-rose-800">{metrics.botAuse}</span>
+                  <span className="font-semibold text-rose-700 ml-0.5">({metrics.botAusePct})</span>
+                </td>
+                <td className="py-0.5 text-right font-mono text-[9.5px] pl-1 whitespace-nowrap">
+                  <span className="font-bold text-slate-700">{metrics.botSusp}</span>
+                  <span className="font-semibold text-slate-500 ml-0.5">({metrics.botSuspPct})</span>
+                </td>
+              </tr>
+              <tr>
+                <td className="py-0.5 text-purple-900 font-bold text-[9.5px] pr-1 flex items-center gap-1 whitespace-nowrap">
+                  <span className="w-1.5 h-1.5 rounded-full bg-purple-500 inline-block shrink-0"></span>
+                  CALL
+                </td>
+                <td className="py-0.5 text-right font-mono font-bold text-slate-900 text-[9.5px] px-1 whitespace-nowrap">
+                  {metrics.callAnot}
+                </td>
+                <td className="py-0.5 text-right font-mono text-[9.5px] px-1 whitespace-nowrap">
+                  <span className="font-bold text-slate-800">{metrics.callCount}</span>
+                  <span className="font-semibold text-purple-700 ml-0.5">({metrics.callPct})</span>
+                </td>
+                <td className="py-0.5 text-right font-mono text-[9.5px] px-1 whitespace-nowrap">
+                  <span className="font-bold text-amber-800">{metrics.callNoAte}</span>
+                  <span className="font-semibold text-amber-700 ml-0.5">({metrics.callNoAtePct})</span>
+                </td>
+                <td className="py-0.5 text-right font-mono text-[9.5px] px-1 whitespace-nowrap">
+                  <span className="font-bold text-rose-800">{metrics.callAuse}</span>
+                  <span className="font-semibold text-rose-700 ml-0.5">({metrics.callAusePct})</span>
+                </td>
+                <td className="py-0.5 text-right font-mono text-[9.5px] pl-1 whitespace-nowrap">
+                  <span className="font-bold text-slate-700">{metrics.callSusp}</span>
+                  <span className="font-semibold text-slate-500 ml-0.5">({metrics.callSuspPct})</span>
+                </td>
+              </tr>
+            </tbody>
+            <tfoot>
+              <tr className="border-t-2 border-slate-300 bg-slate-50/70">
+                <td className="py-0.5 text-slate-700 font-extrabold text-[9.5px] pr-1 uppercase whitespace-nowrap">
+                  TOTAL
+                </td>
+                <td className="py-0.5 text-right font-mono font-extrabold text-slate-900 text-[9.5px] px-1 whitespace-nowrap">
+                  {metrics.progTotalAnot}
+                </td>
+                <td className="py-0.5 text-right font-mono text-[9.5px] px-1 whitespace-nowrap">
+                  <span className="font-extrabold text-slate-900">{metrics.progTotalAte}</span>
+                  <span className="font-bold text-indigo-700 ml-0.5">({metrics.progTotalAtePct})</span>
+                </td>
+                <td className="py-0.5 text-right font-mono text-[9.5px] px-1 whitespace-nowrap">
+                  <span className="font-extrabold text-amber-900">{metrics.progTotalNoAte}</span>
+                  <span className="font-bold text-amber-700 ml-0.5">({metrics.progTotalNoAtePct})</span>
+                </td>
+                <td className="py-0.5 text-right font-mono text-[9.5px] px-1 whitespace-nowrap">
+                  <span className="font-extrabold text-rose-900">{metrics.progTotalAuse}</span>
+                  <span className="font-bold text-rose-700 ml-0.5">({metrics.progTotalAusePct})</span>
+                </td>
+                <td className="py-0.5 text-right font-mono text-[9.5px] pl-1 whitespace-nowrap">
+                  <span className="font-extrabold text-slate-800">{metrics.progTotalSusp}</span>
+                  <span className="font-bold text-slate-600 ml-0.5">({metrics.progTotalSuspPct})</span>
+                </td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
       </div>
 
     </div>

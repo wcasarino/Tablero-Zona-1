@@ -266,11 +266,29 @@ export default function ProductividadTable({
       const dias = p.fechas.size;
       const diasHabiles = p.fechasHabiles.size;
 
+      const fmtIntPct = (num: number, den: number) =>
+        den > 0 ? Math.round((num / den) * 100) + '%' : '0%';
+
       // CAPS = Con Turno menos BOT y CALL (solo filas con Atenciones > 0)
       const canalCaps = Math.max(0, p.conTurnoAtendidos - p.canalBot - p.canalCall);
-      const pctCaps = p.conTurnoAtendidos > 0 ? Math.round((canalCaps / p.conTurnoAtendidos) * 100) + '%' : '0%';
-      const pctBot = p.conTurnoAtendidos > 0 ? Math.round((p.canalBot / p.conTurnoAtendidos) * 100) + '%' : '0%';
-      const pctCall = p.conTurnoAtendidos > 0 ? Math.round((p.canalCall / p.conTurnoAtendidos) * 100) + '%' : '0%';
+      const capsAnot = canalCaps + p.capsNoAte + p.capsAuse + p.capsSusp;
+      const botAnot = p.canalBot + p.botNoAte + p.botAuse + p.botSusp;
+      const callAnot = p.canalCall + p.callNoAte + p.callAuse + p.callSusp;
+
+      const pctCaps = fmtIntPct(canalCaps, capsAnot);
+      const pctCapsNoAte = fmtIntPct(p.capsNoAte, capsAnot);
+      const pctCapsAuse = fmtIntPct(p.capsAuse, capsAnot);
+      const pctCapsSusp = fmtIntPct(p.capsSusp, capsAnot);
+
+      const pctBot = fmtIntPct(p.canalBot, botAnot);
+      const pctBotNoAte = fmtIntPct(p.botNoAte, botAnot);
+      const pctBotAuse = fmtIntPct(p.botAuse, botAnot);
+      const pctBotSusp = fmtIntPct(p.botSusp, botAnot);
+
+      const pctCall = fmtIntPct(p.canalCall, callAnot);
+      const pctCallNoAte = fmtIntPct(p.callNoAte, callAnot);
+      const pctCallAuse = fmtIntPct(p.callAuse, callAnot);
+      const pctCallSusp = fmtIntPct(p.callSusp, callAnot);
 
       // Porcentajes de Triage respecto a TOT de cada profesional
       const pctSinAsignar = p.tot > 0 ? Math.round((p.triageSinAsignar / p.tot) * 100) + '%' : '0%';
@@ -298,12 +316,24 @@ export default function ProductividadTable({
         noAte: p.noAte,
         ause: p.ause,
         susp: p.susp,
+        capsAnot,
         canalCaps,
+        botAnot,
         canalBot: p.canalBot,
+        callAnot,
         canalCall: p.canalCall,
         pctCaps,
+        pctCapsNoAte,
+        pctCapsAuse,
+        pctCapsSusp,
         pctBot,
+        pctBotNoAte,
+        pctBotAuse,
+        pctBotSusp,
         pctCall,
+        pctCallNoAte,
+        pctCallAuse,
+        pctCallSusp,
         capsNoAte: p.capsNoAte,
         capsAuse: p.capsAuse,
         capsSusp: p.capsSusp,
@@ -362,8 +392,11 @@ export default function ProductividadTable({
         'noAte',
         'ause',
         'susp',
+        'capsAnot',
         'canalCaps',
+        'botAnot',
         'canalBot',
+        'callAnot',
         'canalCall',
         'capsNoAte',
         'capsAuse',
@@ -473,9 +506,28 @@ export default function ProductividadTable({
     const avgProhab = countProhab > 0
       ? (isGuardia ? String(Math.round(sumProhab / countProhab)) : (sumProhab / countProhab).toFixed(1))
       : (isGuardia ? '0' : '0.0');
-    const pctCaps = conTurnoAtendidos > 0 ? Math.round((canalCaps / conTurnoAtendidos) * 100) + '%' : '0%';
-    const pctBot = conTurnoAtendidos > 0 ? Math.round((canalBot / conTurnoAtendidos) * 100) + '%' : '0%';
-    const pctCall = conTurnoAtendidos > 0 ? Math.round((canalCall / conTurnoAtendidos) * 100) + '%' : '0%';
+    const fmtIntPct = (num: number, den: number) =>
+      den > 0 ? Math.round((num / den) * 100) + '%' : '0%';
+
+    const capsAnot = canalCaps + capsNoAte + capsAuse + capsSusp;
+    const botAnot = canalBot + botNoAte + botAuse + botSusp;
+    const callAnot = canalCall + callNoAte + callAuse + callSusp;
+
+    const pctCaps = fmtIntPct(canalCaps, capsAnot);
+    const pctCapsNoAte = fmtIntPct(capsNoAte, capsAnot);
+    const pctCapsAuse = fmtIntPct(capsAuse, capsAnot);
+    const pctCapsSusp = fmtIntPct(capsSusp, capsAnot);
+
+    const pctBot = fmtIntPct(canalBot, botAnot);
+    const pctBotNoAte = fmtIntPct(botNoAte, botAnot);
+    const pctBotAuse = fmtIntPct(botAuse, botAnot);
+    const pctBotSusp = fmtIntPct(botSusp, botAnot);
+
+    const pctCall = fmtIntPct(canalCall, callAnot);
+    const pctCallNoAte = fmtIntPct(callNoAte, callAnot);
+    const pctCallAuse = fmtIntPct(callAuse, callAnot);
+    const pctCallSusp = fmtIntPct(callSusp, callAnot);
+
     const pctTotSinAsignar = tot > 0 ? Math.round((triageSinAsignar / tot) * 100) + '%' : '0%';
     const pctTotResucitacion = tot > 0 ? Math.round((triageResucitacion / tot) * 100) + '%' : '0%';
     const pctTotEmergencia = tot > 0 ? Math.round((triageEmergencia / tot) * 100) + '%' : '0%';
@@ -492,8 +544,11 @@ export default function ProductividadTable({
       noAte,
       ause,
       susp,
+      capsAnot,
       canalCaps,
+      botAnot,
       canalBot,
+      callAnot,
       canalCall,
       capsNoAte,
       capsAuse,
@@ -505,8 +560,17 @@ export default function ProductividadTable({
       callAuse,
       callSusp,
       pctCaps,
+      pctCapsNoAte,
+      pctCapsAuse,
+      pctCapsSusp,
       pctBot,
+      pctBotNoAte,
+      pctBotAuse,
+      pctBotSusp,
       pctCall,
+      pctCallNoAte,
+      pctCallAuse,
+      pctCallSusp,
       conTurno,
       sinTurno,
       avgProhab,
@@ -555,18 +619,21 @@ export default function ProductividadTable({
       'Turnos NoAte': p.noAte || 0,
       'Turnos Ause': p.ause || 0,
       'Turnos Susp': p.susp || 0,
+      'CAPS ANOT': p.capsAnot || 0,
       'CAPS ATE': `${p.canalCaps} (${p.pctCaps})`,
-      'CAPS No Ate': p.capsNoAte || 0,
-      'CAPS Ause': p.capsAuse || 0,
-      'CAPS Susp': p.capsSusp || 0,
+      'CAPS No Ate': `${p.capsNoAte || 0} (${p.pctCapsNoAte})`,
+      'CAPS Ause': `${p.capsAuse || 0} (${p.pctCapsAuse})`,
+      'CAPS Susp': `${p.capsSusp || 0} (${p.pctCapsSusp})`,
+      'BOT ANOT': p.botAnot || 0,
       'BOT ATE': `${p.canalBot} (${p.pctBot})`,
-      'BOT No Ate': p.botNoAte || 0,
-      'BOT Ause': p.botAuse || 0,
-      'BOT Susp': p.botSusp || 0,
+      'BOT No Ate': `${p.botNoAte || 0} (${p.pctBotNoAte})`,
+      'BOT Ause': `${p.botAuse || 0} (${p.pctBotAuse})`,
+      'BOT Susp': `${p.botSusp || 0} (${p.pctBotSusp})`,
+      'CALL ANOT': p.callAnot || 0,
       'CALL ATE': `${p.canalCall} (${p.pctCall})`,
-      'CALL No Ate': p.callNoAte || 0,
-      'CALL Ause': p.callAuse || 0,
-      'CALL Susp': p.callSusp || 0,
+      'CALL No Ate': `${p.callNoAte || 0} (${p.pctCallNoAte})`,
+      'CALL Ause': `${p.callAuse || 0} (${p.pctCallAuse})`,
+      'CALL Susp': `${p.callSusp || 0} (${p.pctCallSusp})`,
       'Con Turno': p.conTurno || 0,
       'Sin Turno': p.sinTurno || 0,
     }));
@@ -654,7 +721,7 @@ export default function ProductividadTable({
           isPrinting ? 'h-auto overflow-visible' : 'max-h-[260px] overflow-y-auto custom-scrollbar'
         )}
       >
-        <table className={cn('w-full text-left border-collapse', isGuardia ? 'min-w-[920px]' : 'min-w-[1520px]')}>
+        <table className={cn('w-full text-left border-collapse', isGuardia ? 'min-w-[920px]' : 'min-w-[1860px]')}>
           <thead className="bg-slate-100 text-[10px] uppercase font-semibold text-slate-600 sticky top-0 z-10 shadow-xs">
             {isGuardia ? (
               <>
@@ -844,7 +911,7 @@ export default function ProductividadTable({
                   </th>
                   {/* TITULO ARRIBA QUE ABARCA LOS TRES CANALES DE PROGRAMADOS */}
                   <th
-                    colSpan={12}
+                    colSpan={15}
                     className="py-1 px-2 border-b border-l border-r border-indigo-200 bg-indigo-100/70 text-center text-[10px] font-bold text-indigo-900 tracking-wider normal-case"
                   >
                     PROGRAMADOS DE DÍAS de ATENCIÓN
@@ -922,19 +989,19 @@ export default function ProductividadTable({
                     </div>
                   </th>
                   <th
-                    colSpan={4}
+                    colSpan={5}
                     className="py-1 px-2 border-b border-l border-emerald-200 bg-emerald-100/70 text-center text-[10px] font-bold text-emerald-900 tracking-wider"
                   >
                     CAPS
                   </th>
                   <th
-                    colSpan={4}
+                    colSpan={5}
                     className="py-1 px-2 border-b border-l border-blue-200 bg-blue-100/70 text-center text-[10px] font-bold text-blue-900 tracking-wider"
                   >
                     BOT
                   </th>
                   <th
-                    colSpan={4}
+                    colSpan={5}
                     className="py-1 px-2 border-b border-l border-r border-purple-200 bg-purple-100/70 text-center text-[10px] font-bold text-purple-900 tracking-wider"
                   >
                     CALL
@@ -943,7 +1010,16 @@ export default function ProductividadTable({
                 <tr className="text-[9px]">
                   {/* CAPS */}
                   <th
-                    className="py-1 px-2 border-b border-l border-slate-200 cursor-pointer hover:bg-emerald-100 bg-emerald-50/40 select-none group transition-colors text-right min-w-[74px] text-emerald-900"
+                    className="py-1 px-1.5 border-b border-l border-slate-200 cursor-pointer hover:bg-emerald-100 bg-emerald-50/40 select-none group transition-colors text-right min-w-[52px] text-slate-800"
+                    onClick={() => toggleSort('capsAnot')}
+                  >
+                    <div className="flex items-center justify-end">
+                      ANOT
+                      {getSortIcon('capsAnot')}
+                    </div>
+                  </th>
+                  <th
+                    className="py-1 px-1.5 border-b border-slate-200 cursor-pointer hover:bg-emerald-100 bg-emerald-50/40 select-none group transition-colors text-right min-w-[74px] text-emerald-900"
                     onClick={() => toggleSort('canalCaps')}
                   >
                     <div className="flex items-center justify-end">
@@ -952,7 +1028,7 @@ export default function ProductividadTable({
                     </div>
                   </th>
                   <th
-                    className="py-1 px-1.5 border-b border-slate-200 cursor-pointer hover:bg-emerald-100 bg-emerald-50/40 select-none group transition-colors text-right min-w-[52px] text-amber-900"
+                    className="py-1 px-1.5 border-b border-slate-200 cursor-pointer hover:bg-emerald-100 bg-emerald-50/40 select-none group transition-colors text-right min-w-[72px] text-amber-900"
                     onClick={() => toggleSort('capsNoAte')}
                   >
                     <div className="flex items-center justify-end">
@@ -961,7 +1037,7 @@ export default function ProductividadTable({
                     </div>
                   </th>
                   <th
-                    className="py-1 px-1.5 border-b border-slate-200 cursor-pointer hover:bg-emerald-100 bg-emerald-50/40 select-none group transition-colors text-right min-w-[48px] text-rose-900"
+                    className="py-1 px-1.5 border-b border-slate-200 cursor-pointer hover:bg-emerald-100 bg-emerald-50/40 select-none group transition-colors text-right min-w-[68px] text-rose-900"
                     onClick={() => toggleSort('capsAuse')}
                   >
                     <div className="flex items-center justify-end">
@@ -970,7 +1046,7 @@ export default function ProductividadTable({
                     </div>
                   </th>
                   <th
-                    className="py-1 px-1.5 border-b border-slate-200 cursor-pointer hover:bg-emerald-100 bg-emerald-50/40 select-none group transition-colors text-right min-w-[48px] text-slate-700"
+                    className="py-1 px-1.5 border-b border-slate-200 cursor-pointer hover:bg-emerald-100 bg-emerald-50/40 select-none group transition-colors text-right min-w-[68px] text-slate-700"
                     onClick={() => toggleSort('capsSusp')}
                   >
                     <div className="flex items-center justify-end">
@@ -980,7 +1056,16 @@ export default function ProductividadTable({
                   </th>
                   {/* BOT */}
                   <th
-                    className="py-1 px-2 border-b border-l border-slate-200 cursor-pointer hover:bg-blue-100 bg-blue-50/40 select-none group transition-colors text-right min-w-[74px] text-blue-900"
+                    className="py-1 px-1.5 border-b border-l border-slate-200 cursor-pointer hover:bg-blue-100 bg-blue-50/40 select-none group transition-colors text-right min-w-[52px] text-slate-800"
+                    onClick={() => toggleSort('botAnot')}
+                  >
+                    <div className="flex items-center justify-end">
+                      ANOT
+                      {getSortIcon('botAnot')}
+                    </div>
+                  </th>
+                  <th
+                    className="py-1 px-1.5 border-b border-slate-200 cursor-pointer hover:bg-blue-100 bg-blue-50/40 select-none group transition-colors text-right min-w-[74px] text-blue-900"
                     onClick={() => toggleSort('canalBot')}
                   >
                     <div className="flex items-center justify-end">
@@ -989,7 +1074,7 @@ export default function ProductividadTable({
                     </div>
                   </th>
                   <th
-                    className="py-1 px-1.5 border-b border-slate-200 cursor-pointer hover:bg-blue-100 bg-blue-50/40 select-none group transition-colors text-right min-w-[52px] text-amber-900"
+                    className="py-1 px-1.5 border-b border-slate-200 cursor-pointer hover:bg-blue-100 bg-blue-50/40 select-none group transition-colors text-right min-w-[72px] text-amber-900"
                     onClick={() => toggleSort('botNoAte')}
                   >
                     <div className="flex items-center justify-end">
@@ -998,7 +1083,7 @@ export default function ProductividadTable({
                     </div>
                   </th>
                   <th
-                    className="py-1 px-1.5 border-b border-slate-200 cursor-pointer hover:bg-blue-100 bg-blue-50/40 select-none group transition-colors text-right min-w-[48px] text-rose-900"
+                    className="py-1 px-1.5 border-b border-slate-200 cursor-pointer hover:bg-blue-100 bg-blue-50/40 select-none group transition-colors text-right min-w-[68px] text-rose-900"
                     onClick={() => toggleSort('botAuse')}
                   >
                     <div className="flex items-center justify-end">
@@ -1007,7 +1092,7 @@ export default function ProductividadTable({
                     </div>
                   </th>
                   <th
-                    className="py-1 px-1.5 border-b border-slate-200 cursor-pointer hover:bg-blue-100 bg-blue-50/40 select-none group transition-colors text-right min-w-[48px] text-slate-700"
+                    className="py-1 px-1.5 border-b border-slate-200 cursor-pointer hover:bg-blue-100 bg-blue-50/40 select-none group transition-colors text-right min-w-[68px] text-slate-700"
                     onClick={() => toggleSort('botSusp')}
                   >
                     <div className="flex items-center justify-end">
@@ -1017,7 +1102,16 @@ export default function ProductividadTable({
                   </th>
                   {/* CALL */}
                   <th
-                    className="py-1 px-2 border-b border-l border-slate-200 cursor-pointer hover:bg-purple-100 bg-purple-50/40 select-none group transition-colors text-right min-w-[74px] text-purple-900"
+                    className="py-1 px-1.5 border-b border-l border-slate-200 cursor-pointer hover:bg-purple-100 bg-purple-50/40 select-none group transition-colors text-right min-w-[52px] text-slate-800"
+                    onClick={() => toggleSort('callAnot')}
+                  >
+                    <div className="flex items-center justify-end">
+                      ANOT
+                      {getSortIcon('callAnot')}
+                    </div>
+                  </th>
+                  <th
+                    className="py-1 px-1.5 border-b border-slate-200 cursor-pointer hover:bg-purple-100 bg-purple-50/40 select-none group transition-colors text-right min-w-[74px] text-purple-900"
                     onClick={() => toggleSort('canalCall')}
                   >
                     <div className="flex items-center justify-end">
@@ -1026,7 +1120,7 @@ export default function ProductividadTable({
                     </div>
                   </th>
                   <th
-                    className="py-1 px-1.5 border-b border-slate-200 cursor-pointer hover:bg-purple-100 bg-purple-50/40 select-none group transition-colors text-right min-w-[52px] text-amber-900"
+                    className="py-1 px-1.5 border-b border-slate-200 cursor-pointer hover:bg-purple-100 bg-purple-50/40 select-none group transition-colors text-right min-w-[72px] text-amber-900"
                     onClick={() => toggleSort('callNoAte')}
                   >
                     <div className="flex items-center justify-end">
@@ -1035,7 +1129,7 @@ export default function ProductividadTable({
                     </div>
                   </th>
                   <th
-                    className="py-1 px-1.5 border-b border-slate-200 cursor-pointer hover:bg-purple-100 bg-purple-50/40 select-none group transition-colors text-right min-w-[48px] text-rose-900"
+                    className="py-1 px-1.5 border-b border-slate-200 cursor-pointer hover:bg-purple-100 bg-purple-50/40 select-none group transition-colors text-right min-w-[68px] text-rose-900"
                     onClick={() => toggleSort('callAuse')}
                   >
                     <div className="flex items-center justify-end">
@@ -1044,7 +1138,7 @@ export default function ProductividadTable({
                     </div>
                   </th>
                   <th
-                    className="py-1 px-1.5 border-b border-r border-slate-200 cursor-pointer hover:bg-purple-100 bg-purple-50/40 select-none group transition-colors text-right min-w-[48px] text-slate-700"
+                    className="py-1 px-1.5 border-b border-r border-slate-200 cursor-pointer hover:bg-purple-100 bg-purple-50/40 select-none group transition-colors text-right min-w-[68px] text-slate-700"
                     onClick={() => toggleSort('callSusp')}
                   >
                     <div className="flex items-center justify-end">
@@ -1161,46 +1255,64 @@ export default function ProductividadTable({
                       {p.susp}
                     </td>
                     {/* CAPS */}
-                    <td className="py-1.5 px-2 border-l border-slate-200 text-emerald-800 font-medium text-right font-mono bg-emerald-50/20 whitespace-nowrap">
+                    <td className="py-1.5 px-1.5 border-l border-slate-200 text-slate-900 font-bold text-right font-mono bg-emerald-50/20 whitespace-nowrap">
+                      {p.capsAnot}
+                    </td>
+                    <td className="py-1.5 px-1.5 text-emerald-800 font-medium text-right font-mono bg-emerald-50/20 whitespace-nowrap">
                       <span className="font-bold">{p.canalCaps}</span>
                       <span className="text-[10px] text-emerald-600 font-semibold ml-1">({p.pctCaps})</span>
                     </td>
                     <td className="py-1.5 px-1.5 text-amber-800 font-medium text-right font-mono bg-emerald-50/20 whitespace-nowrap">
-                      {p.capsNoAte}
+                      <span className="font-bold">{p.capsNoAte}</span>
+                      <span className="text-[10px] text-amber-700 font-semibold ml-1">({p.pctCapsNoAte})</span>
                     </td>
                     <td className="py-1.5 px-1.5 text-rose-800 font-medium text-right font-mono bg-emerald-50/20 whitespace-nowrap">
-                      {p.capsAuse}
+                      <span className="font-bold">{p.capsAuse}</span>
+                      <span className="text-[10px] text-rose-700 font-semibold ml-1">({p.pctCapsAuse})</span>
                     </td>
                     <td className="py-1.5 px-1.5 text-slate-600 font-medium text-right font-mono bg-emerald-50/20 whitespace-nowrap">
-                      {p.capsSusp}
+                      <span className="font-bold">{p.capsSusp}</span>
+                      <span className="text-[10px] text-slate-500 font-semibold ml-1">({p.pctCapsSusp})</span>
                     </td>
                     {/* BOT */}
-                    <td className="py-1.5 px-2 border-l border-slate-200 text-blue-800 font-medium text-right font-mono bg-blue-50/20 whitespace-nowrap">
+                    <td className="py-1.5 px-1.5 border-l border-slate-200 text-slate-900 font-bold text-right font-mono bg-blue-50/20 whitespace-nowrap">
+                      {p.botAnot}
+                    </td>
+                    <td className="py-1.5 px-1.5 text-blue-800 font-medium text-right font-mono bg-blue-50/20 whitespace-nowrap">
                       <span className="font-bold">{p.canalBot}</span>
                       <span className="text-[10px] text-blue-600 font-semibold ml-1">({p.pctBot})</span>
                     </td>
                     <td className="py-1.5 px-1.5 text-amber-800 font-medium text-right font-mono bg-blue-50/20 whitespace-nowrap">
-                      {p.botNoAte}
+                      <span className="font-bold">{p.botNoAte}</span>
+                      <span className="text-[10px] text-amber-700 font-semibold ml-1">({p.pctBotNoAte})</span>
                     </td>
                     <td className="py-1.5 px-1.5 text-rose-800 font-medium text-right font-mono bg-blue-50/20 whitespace-nowrap">
-                      {p.botAuse}
+                      <span className="font-bold">{p.botAuse}</span>
+                      <span className="text-[10px] text-rose-700 font-semibold ml-1">({p.pctBotAuse})</span>
                     </td>
                     <td className="py-1.5 px-1.5 text-slate-600 font-medium text-right font-mono bg-blue-50/20 whitespace-nowrap">
-                      {p.botSusp}
+                      <span className="font-bold">{p.botSusp}</span>
+                      <span className="text-[10px] text-slate-500 font-semibold ml-1">({p.pctBotSusp})</span>
                     </td>
                     {/* CALL */}
-                    <td className="py-1.5 px-2 border-l border-slate-200 text-purple-800 font-medium text-right font-mono bg-purple-50/20 whitespace-nowrap">
+                    <td className="py-1.5 px-1.5 border-l border-slate-200 text-slate-900 font-bold text-right font-mono bg-purple-50/20 whitespace-nowrap">
+                      {p.callAnot}
+                    </td>
+                    <td className="py-1.5 px-1.5 text-purple-800 font-medium text-right font-mono bg-purple-50/20 whitespace-nowrap">
                       <span className="font-bold">{p.canalCall}</span>
                       <span className="text-[10px] text-purple-600 font-semibold ml-1">({p.pctCall})</span>
                     </td>
                     <td className="py-1.5 px-1.5 text-amber-800 font-medium text-right font-mono bg-purple-50/20 whitespace-nowrap">
-                      {p.callNoAte}
+                      <span className="font-bold">{p.callNoAte}</span>
+                      <span className="text-[10px] text-amber-700 font-semibold ml-1">({p.pctCallNoAte})</span>
                     </td>
                     <td className="py-1.5 px-1.5 text-rose-800 font-medium text-right font-mono bg-purple-50/20 whitespace-nowrap">
-                      {p.callAuse}
+                      <span className="font-bold">{p.callAuse}</span>
+                      <span className="text-[10px] text-rose-700 font-semibold ml-1">({p.pctCallAuse})</span>
                     </td>
                     <td className="py-1.5 px-1.5 border-r border-slate-200 text-slate-600 font-medium text-right font-mono bg-purple-50/20 whitespace-nowrap">
-                      {p.callSusp}
+                      <span className="font-bold">{p.callSusp}</span>
+                      <span className="text-[10px] text-slate-500 font-semibold ml-1">({p.pctCallSusp})</span>
                     </td>
                     <td className="py-1.5 px-3 text-teal-700 font-medium text-right font-mono">
                       {p.conTurno}
@@ -1214,7 +1326,7 @@ export default function ProductividadTable({
             ))}
             {productividad.length === 0 && (
               <tr>
-                <td colSpan={isGuardia ? 11 : 25} className="py-6 text-center text-slate-400">
+                <td colSpan={isGuardia ? 11 : 28} className="py-6 text-center text-slate-400">
                   No hay datos para mostrar
                 </td>
               </tr>
@@ -1289,46 +1401,64 @@ export default function ProductividadTable({
                       {totals.susp}
                     </td>
                     {/* CAPS totals */}
-                    <td className="py-2 px-2 border-l border-slate-200 text-right font-mono text-emerald-800 font-bold bg-emerald-100/40 whitespace-nowrap">
+                    <td className="py-2 px-1.5 border-l border-slate-200 text-right font-mono text-slate-900 font-extrabold bg-emerald-100/40 whitespace-nowrap">
+                      {totals.capsAnot}
+                    </td>
+                    <td className="py-2 px-1.5 text-right font-mono text-emerald-800 font-bold bg-emerald-100/40 whitespace-nowrap">
                       <span>{totals.canalCaps}</span>
                       <span className="text-[10px] font-semibold ml-1">({totals.pctCaps})</span>
                     </td>
                     <td className="py-2 px-1.5 text-right font-mono text-amber-800 font-bold bg-emerald-100/40 whitespace-nowrap">
-                      {totals.capsNoAte}
+                      <span>{totals.capsNoAte}</span>
+                      <span className="text-[10px] font-semibold ml-1">({totals.pctCapsNoAte})</span>
                     </td>
                     <td className="py-2 px-1.5 text-right font-mono text-rose-800 font-bold bg-emerald-100/40 whitespace-nowrap">
-                      {totals.capsAuse}
+                      <span>{totals.capsAuse}</span>
+                      <span className="text-[10px] font-semibold ml-1">({totals.pctCapsAuse})</span>
                     </td>
                     <td className="py-2 px-1.5 text-right font-mono text-slate-700 font-bold bg-emerald-100/40 whitespace-nowrap">
-                      {totals.capsSusp}
+                      <span>{totals.capsSusp}</span>
+                      <span className="text-[10px] font-semibold ml-1">({totals.pctCapsSusp})</span>
                     </td>
                     {/* BOT totals */}
-                    <td className="py-2 px-2 border-l border-slate-200 text-right font-mono text-blue-800 font-bold bg-blue-100/40 whitespace-nowrap">
+                    <td className="py-2 px-1.5 border-l border-slate-200 text-right font-mono text-slate-900 font-extrabold bg-blue-100/40 whitespace-nowrap">
+                      {totals.botAnot}
+                    </td>
+                    <td className="py-2 px-1.5 text-right font-mono text-blue-800 font-bold bg-blue-100/40 whitespace-nowrap">
                       <span>{totals.canalBot}</span>
                       <span className="text-[10px] font-semibold ml-1">({totals.pctBot})</span>
                     </td>
                     <td className="py-2 px-1.5 text-right font-mono text-amber-800 font-bold bg-blue-100/40 whitespace-nowrap">
-                      {totals.botNoAte}
+                      <span>{totals.botNoAte}</span>
+                      <span className="text-[10px] font-semibold ml-1">({totals.pctBotNoAte})</span>
                     </td>
                     <td className="py-2 px-1.5 text-right font-mono text-rose-800 font-bold bg-blue-100/40 whitespace-nowrap">
-                      {totals.botAuse}
+                      <span>{totals.botAuse}</span>
+                      <span className="text-[10px] font-semibold ml-1">({totals.pctBotAuse})</span>
                     </td>
                     <td className="py-2 px-1.5 text-right font-mono text-slate-700 font-bold bg-blue-100/40 whitespace-nowrap">
-                      {totals.botSusp}
+                      <span>{totals.botSusp}</span>
+                      <span className="text-[10px] font-semibold ml-1">({totals.pctBotSusp})</span>
                     </td>
                     {/* CALL totals */}
-                    <td className="py-2 px-2 border-l border-slate-200 text-right font-mono text-purple-800 font-bold bg-purple-100/40 whitespace-nowrap">
+                    <td className="py-2 px-1.5 border-l border-slate-200 text-right font-mono text-slate-900 font-extrabold bg-purple-100/40 whitespace-nowrap">
+                      {totals.callAnot}
+                    </td>
+                    <td className="py-2 px-1.5 text-right font-mono text-purple-800 font-bold bg-purple-100/40 whitespace-nowrap">
                       <span>{totals.canalCall}</span>
                       <span className="text-[10px] font-semibold ml-1">({totals.pctCall})</span>
                     </td>
                     <td className="py-2 px-1.5 text-right font-mono text-amber-800 font-bold bg-purple-100/40 whitespace-nowrap">
-                      {totals.callNoAte}
+                      <span>{totals.callNoAte}</span>
+                      <span className="text-[10px] font-semibold ml-1">({totals.pctCallNoAte})</span>
                     </td>
                     <td className="py-2 px-1.5 text-right font-mono text-rose-800 font-bold bg-purple-100/40 whitespace-nowrap">
-                      {totals.callAuse}
+                      <span>{totals.callAuse}</span>
+                      <span className="text-[10px] font-semibold ml-1">({totals.pctCallAuse})</span>
                     </td>
                     <td className="py-2 px-1.5 border-r border-slate-200 text-right font-mono text-slate-700 font-bold bg-purple-100/40 whitespace-nowrap">
-                      {totals.callSusp}
+                      <span>{totals.callSusp}</span>
+                      <span className="text-[10px] font-semibold ml-1">({totals.pctCallSusp})</span>
                     </td>
                     <td className="py-2 px-3 text-right font-mono text-teal-800 font-bold">
                       {totals.conTurno}

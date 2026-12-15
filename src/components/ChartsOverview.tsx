@@ -172,6 +172,8 @@ export default function ChartsOverview({
   const [hoveredDateLabel, setHoveredDateLabel] = React.useState<string | null>(null);
   const [includeWeekend, setIncludeWeekend] = React.useState<boolean>(true);
   const [includeWeekendEstados, setIncludeWeekendEstados] = React.useState<boolean>(true);
+  const [includeDiaAtendido, setIncludeDiaAtendido] = React.useState<boolean>(true);
+  const [includeDiaNoAtendido, setIncludeDiaNoAtendido] = React.useState<boolean>(true);
   const [selectedEstadosDay, setSelectedEstadosDay] = React.useState<string | null>(null);
   const [selectedAtencionesDay, setSelectedAtencionesDay] = React.useState<string | null>(null);
   const [selectedCanales, setSelectedCanales] = React.useState<Array<'CAPS' | 'BOT' | 'CALL'>>([
@@ -420,18 +422,37 @@ export default function ChartsOverview({
     if (activeTab === "GUARDIA") {
       return [];
     }
-    if (includeWeekendEstados) {
-      return aggregatedData.turnosEstadosPorDiaGrouped;
-    }
     return aggregatedData.turnosEstadosPorDiaGrouped.filter((entry) => {
-      const date = new Date(entry.sortKey + "T12:00:00");
-      if (!isNaN(date.getTime())) {
-        const day = date.getDay();
-        return day >= 1 && day <= 5;
+      const isAtendido = entry.ate > 0;
+      if (isAtendido && !includeDiaAtendido) return false;
+      if (!isAtendido && !includeDiaNoAtendido) return false;
+
+      if (!includeWeekendEstados) {
+        const date = new Date(entry.sortKey + "T12:00:00");
+        if (!isNaN(date.getTime())) {
+          const day = date.getDay();
+          if (day < 1 || day > 5) return false;
+        }
       }
       return true;
     });
-  }, [aggregatedData.turnosEstadosPorDiaGrouped, activeTab, includeWeekendEstados]);
+  }, [
+    aggregatedData.turnosEstadosPorDiaGrouped,
+    activeTab,
+    includeWeekendEstados,
+    includeDiaAtendido,
+    includeDiaNoAtendido,
+  ]);
+
+  React.useEffect(() => {
+    if (
+      selectedEstadosDay &&
+      !displayedTurnosEstadosPorDia.some((entry) => entry.sortKey === selectedEstadosDay)
+    ) {
+      setSelectedEstadosDay(null);
+      setSelectedAtencionesDay(null);
+    }
+  }, [displayedTurnosEstadosPorDia, selectedEstadosDay]);
 
   const handleAtencionesDayClick = (state: any) => {
     if (activeTab === 'GUARDIA') return;
@@ -932,15 +953,49 @@ export default function ChartsOverview({
           title="Turnos por Día (ATE / NOATE / AUSE / SUSP)"
           headerExtra={
             !isPrinting ? (
-              <label className="inline-flex items-center gap-1.5 cursor-pointer select-none text-[10px] font-semibold text-slate-600 hover:text-slate-900 bg-slate-50 border border-slate-200 rounded px-2 py-0.5">
-                <input
-                  type="checkbox"
-                  checked={includeWeekendEstados}
-                  onChange={(e) => setIncludeWeekendEstados(e.target.checked)}
-                  className="w-3 h-3 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
-                />
-                <span>Incluye fin de semana</span>
-              </label>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <label className="inline-flex items-center gap-1.5 cursor-pointer select-none text-[10px] font-semibold text-slate-600 hover:text-slate-900 bg-slate-50 border border-slate-200 rounded px-2 py-0.5">
+                  <input
+                    type="checkbox"
+                    checked={includeWeekendEstados}
+                    onChange={(e) => setIncludeWeekendEstados(e.target.checked)}
+                    className="w-3 h-3 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                  />
+                  <span>Incluye fin de semana</span>
+                </label>
+                <label
+                  className={cn(
+                    "inline-flex items-center gap-1.5 cursor-pointer select-none text-[10px] font-semibold border rounded px-2 py-0.5 transition-colors",
+                    includeDiaAtendido
+                      ? "bg-emerald-50 border-emerald-300 text-emerald-800"
+                      : "bg-slate-50 border-slate-200 text-slate-500 hover:text-slate-800"
+                  )}
+                >
+                  <input
+                    type="checkbox"
+                    checked={includeDiaAtendido}
+                    onChange={(e) => setIncludeDiaAtendido(e.target.checked)}
+                    className="w-3 h-3 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                  />
+                  <span>Día Atendido</span>
+                </label>
+                <label
+                  className={cn(
+                    "inline-flex items-center gap-1.5 cursor-pointer select-none text-[10px] font-semibold border rounded px-2 py-0.5 transition-colors",
+                    includeDiaNoAtendido
+                      ? "bg-amber-50 border-amber-300 text-amber-800"
+                      : "bg-slate-50 border-slate-200 text-slate-500 hover:text-slate-800"
+                  )}
+                >
+                  <input
+                    type="checkbox"
+                    checked={includeDiaNoAtendido}
+                    onChange={(e) => setIncludeDiaNoAtendido(e.target.checked)}
+                    className="w-3 h-3 rounded border-slate-300 text-amber-600 focus:ring-amber-500 cursor-pointer"
+                  />
+                  <span>Día No Atendido</span>
+                </label>
+              </div>
             ) : undefined
           }
           fullWidth
